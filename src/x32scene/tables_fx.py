@@ -1,6 +1,6 @@
-"""FX decoding tables: effect short-codes and the graphic-EQ band labels. Parameter
-orders live in ``services.fx.FX_PARAMS``. Source: Maillot, Unofficial X32/M32 OSC Remote
-Protocol v4.06, checked against a console.
+"""FX decoding tables: effect short-codes, each type's parameter names, which of them are
+enums, and the desk's defaults, and the graphic-EQ band labels. Source: Maillot,
+Unofficial X32/M32 OSC Remote Protocol v4.06, checked against a console.
 """
 
 from __future__ import annotations
@@ -166,6 +166,35 @@ FX_PARAMS = {
     "SON": ["Active A", "Lo Contour A", "Process A", "Out Gain A", "Active B", "Lo Contour B", "Process B", "Out Gain B"],
     "ULC": ["Active", "Input Gain", "Out Gain", "Attack", "Release", "Ratio"],
     "ULC2": ["Active A", "Input Gain A", "Out Gain A", "Attack A", "Release A", "Ratio A", "Active B", "Input Gain B", "Out Gain B", "Attack B", "Release B", "Ratio B"],
+}
+
+
+def _sides(*names: str) -> tuple[str, ...]:
+    return tuple(f"{n} {side}" for side in "AB" for n in names)
+
+
+# the parameters the protocol lists as enums, some of whose tokens look like numbers
+# (DLY's Factor 1, PQ5's Mid Freq 1k5); every other FX_PARAMS parameter is a number
+_CMB_ENUMS = ("Active", "Band Solo", "Autorelease", "SBC On", "Xover Slope", "Ratio",
+              *(f"Band {n} Lock" for n in range(1, 6)), "Meter Mode")
+_P1A_ENUMS = ("Active", "Lo Freq", "Hi Freq", "Att Freq", "Transformer")
+_PQ5_ENUMS = ("Active", "Lo Freq", "Mid Freq", "Hi Freq", "Transformer")
+FX_ENUM_PARAMS = {
+    "3TAP": ("Factor A", "Factor B", "Cross Feed", "Mono", "Dry"),
+    "4TAP": ("Factor A", "Factor B", "Factor C", "Cross Feed", "Mono", "Dry"),
+    "AMP": ("Cabinet",), "AMP2": _sides("Cabinet"), "CMB": _CMB_ENUMS, "CMB2": _sides(*_CMB_ENUMS),
+    "D/CR": ("Pattern",), "D/FL": ("Pattern",), "D/RV": ("Pattern",),
+    "DES": ("Voice", "Mode"), "DES2": _sides("Voice"),
+    "DIMC": ("Active", "Mode", "Dry", "Mode 1", "Mode 2", "Mode 3", "Mode 4"),
+    "DLY": ("Mode", "Factor L", "Factor R"), "EDI": ("Active", "Stereo Input", "Stereo Output"),
+    "ENH": ("Solo",), "ENH2": _sides("Solo"), "EXC": ("Solo",), "EXC2": _sides("Solo"),
+    "FAC": ("Active",), "FAC1M": ("Active",), "FAC2": _sides("Active"),
+    "FILT": ("Mode", "Wave", "4 Pole", "Side Chain"), "LEC": ("Active", "Mode"),
+    "LEC2": _sides("Active", "Mode"), "LIM": ("Stereo Link", "Auto Gain"),
+    "MODD": ("Delay", "Setup", "Type"), "P1A": _P1A_ENUMS, "P1A2": _sides(*_P1A_ENUMS),
+    "PQ5": _PQ5_ENUMS, "PQ5S": _sides(*_PQ5_ENUMS), "ROTA": ("Stop", "Slow"),
+    "SON": _sides("Active"), "SUB": _sides("Active", "Range"), "ULC": ("Active", "Ratio"),
+    "ULC2": _sides("Active", "Ratio"), "VREV": ("Vintage", "Position"), "VRM": ("Freeze",),
 }
 
 # /fx/[1-4]/type and /fx/[5-8]/type enumeration order (an int over OSC), and the

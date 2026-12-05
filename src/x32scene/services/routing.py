@@ -21,10 +21,26 @@ from ..tables import (AUX_BANK_USB, ROUTING_BLOCKS, SLOT_RETURNS, decode_out_sou
                       decode_source, routing_block_names, routing_vocab)
 
 
+def slot_number(tok: str) -> int | None:
+    """The number a slot token holds as the console writes one, ASCII digits with no sign;
+    None for any other token."""
+    try:
+        return int(tok) if tok.isascii() and tok.isdigit() else None
+    except ValueError:   # more digits than int() converts
+        return None
+
+
 def userrout(scene: Scene, which: str) -> list[int]:
-    """The /config/userrout/in (32) or /out (48) slot values; [] when the line is absent."""
+    """The /config/userrout/in (32) or /out (48) slot values; [] when the line is absent.
+    ValueError naming the line and the slot for a token that is no number."""
     ln = scene.get(f"/config/userrout/{which}")
-    return [int(x) for x in ln.args] if ln else []
+    slots: list[int] = []
+    for i, tok in enumerate(ln.args if ln else [], start=1):
+        n = slot_number(tok)
+        if n is None:
+            raise ValueError(f"{ln.path} slot {i} holds {tok!r}, not a number")
+        slots.append(n)
+    return slots
 
 
 def routing_blocks(scene: Scene, key: str) -> list[str]:
@@ -184,10 +200,10 @@ def resolve_in_slot(scene: Scene, slot: int) -> str:
 def config_slot(cfg: Line) -> int:
     """The source slot ending a ``/ch/NN/config`` line; ValueError naming the line when its
     last field is no number."""
-    try:
-        return int(cfg.args[-1])
-    except ValueError as e:
-        raise ValueError(f"{cfg.path} ends in {cfg.args[-1]!r}, not a source slot") from e
+    slot = slot_number(cfg.args[-1])
+    if slot is None:
+        raise ValueError(f"{cfg.path} ends in {cfg.args[-1]!r}, not a source slot")
+    return slot
 
 
 def channel_headamp_index(scene: Scene, ch: int) -> int | None:

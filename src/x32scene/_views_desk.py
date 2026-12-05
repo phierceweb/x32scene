@@ -7,7 +7,7 @@ import time
 
 from pw_foundation.exceptions import InvalidInputError
 
-from ._views import _fields_text, print_by_strip
+from ._views import _fields_text, by_strip_lines
 from .model import Scene
 from .services import fx as _fx
 from .services.console import console_sections
@@ -125,7 +125,8 @@ def cmd_watch_summary(summary: Summary, end: Scene) -> None:
     unknown = summary.unanswered
     if summary.net:
         print(f"net: {len(summary.net)} changed path(s):")
-        print_by_strip(end, summary.net)
+        for line in by_strip_lines(end, summary.net):
+            print(line)
     elif unknown:
         print("net: nothing differs from the start among the paths that answered")
     else:

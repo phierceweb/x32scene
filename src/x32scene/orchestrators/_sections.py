@@ -104,12 +104,12 @@ def validate_channel_proc(ch: int, spec: dict) -> None:
 
 
 def _check_params(w: str, params: dict) -> None:
-    """An FX parameter value. format_like() takes a bool as a number (false -> 0.00) and
-    passes any other non-numeric string through verbatim into the scene line."""
+    """An FX parameter value: a finite number, or a string set_fx_params() checks against
+    the parameter's kind. A bool is refused, since format_like() reads it as a number."""
     for name, v in params.items():
         if isinstance(v, bool) or not (_num(v) or isinstance(v, str)):
             raise ValueError(f"{w}: {name!r} must be a number or an enum token, got {v!r}")
-        if _num(v) and not math.isfinite(v):
+        if isinstance(v, float) and not math.isfinite(v):  # isfinite() overflows on a huge int
             raise ValueError(f"{w}: {name!r} must be finite, got {v!r}")
 
 

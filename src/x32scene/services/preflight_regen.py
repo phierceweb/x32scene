@@ -20,7 +20,7 @@ from .preflight import _ALL_SECTIONS, _SECTIONS, GAIN_TOLERANCE_DB, _in_main
 from .preflight_outputs import _SRC_MAX, out_path
 from .preflight_regen_sends import sends
 from .routing import (_unreached, channel_headamp_index, record_map, resolve_in_slot,
-                      routing_blocks, uin_in_index)
+                      routing_blocks, slot_number, uin_in_index)
 from .routing_out import output_sources
 
 __all__ = ["dumps", "regenerate"]
@@ -47,7 +47,7 @@ def _holds(module, scene: Scene, section: str, body: dict) -> bool:
 def _numeric(scene: Scene, path: str) -> bool:
     """routing.userrout reads every slot as an int, so one bad token breaks every lookup."""
     ln = scene.get(path)
-    return ln is None or all(tok.isdigit() for tok in ln.args)
+    return ln is None or all(slot_number(tok) is not None for tok in ln.args)
 
 
 def _resolvable(scene: Scene, slot: int) -> bool:
@@ -76,9 +76,9 @@ def _channels(scene: Scene) -> dict:
         mix = scene.get(f"/ch/{ch:02d}/mix")
         if mix is not None and len(mix.args) >= 3:
             entry["in_main"] = _in_main(mix.args)
-        slot = cfg.args[-1]
-        if len(cfg.args) > 1 and slot.isdigit() and _resolvable(scene, int(slot)):
-            entry["source"] = resolve_in_slot(scene, int(slot))
+        slot = slot_number(cfg.args[-1]) if len(cfg.args) > 1 else None
+        if slot is not None and _resolvable(scene, slot):
+            entry["source"] = resolve_in_slot(scene, slot)
             _headamp(scene, ch, entry)
         out[str(ch)] = entry
     return out
@@ -156,7 +156,8 @@ def _routing(scene: Scene) -> dict:
     for which, slots in USERROUT_SLOTS.items():
         ln = scene.get(f"/config/userrout/{which}")
         toks = ln.args[:slots] if ln else []
-        userrout[which] = {str(i): int(t) for i, t in enumerate(toks, start=1) if t.isdigit()}
+        userrout[which] = {str(i): n for i, t in enumerate(toks, start=1)
+                           if (n := slot_number(t)) is not None}
     return out
 
 

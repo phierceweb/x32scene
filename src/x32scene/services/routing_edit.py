@@ -10,7 +10,7 @@ from ..tables import (
     decode_out_source, decode_source, decode_tap, routing_block_names, routing_vocab,
 )
 from .routing import (in_line_fault, input_bank, record_map, resolve_in_slot,
-                      resolve_in_slot_number, uout_start)
+                      resolve_in_slot_number, slot_number, uout_start)
 from .routing_out import user_out_readers
 
 ROUTING_PRESET_KEYS = ("IN", "AES50A", "AES50B", "CARD")   # what the console's library holds
@@ -124,7 +124,7 @@ def set_input(scene: Scene, ch: int, source: str | int) -> str:
     if cfg is None:
         raise KeyError(f"no /ch/{ch:02d}/config")
     cfg.require(4)
-    slot = channel_slot(scene, source, int(cfg.args[-1]) if cfg.args[-1].isdigit() else None)
+    slot = channel_slot(scene, source, slot_number(cfg.args[-1]))
     cfg.set_arg(len(cfg.args) - 1, str(slot))
     return f"slot {slot} ({resolve_in_slot(scene, slot)})"
 

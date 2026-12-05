@@ -1,5 +1,6 @@
 """band-setup writes OUT and its --snippet all or nothing: a snippet the filesystem refuses
-at write time (a full disk, a race the up-front check cannot see) leaves no OUT behind."""
+at write time (a full disk, a race the up-front check cannot see) leaves no OUT behind, and
+a summary that cannot be made leaves neither file."""
 
 import contextlib
 import errno
@@ -98,6 +99,51 @@ class BandSetupAtomicTest(unittest.TestCase):
         self.assertEqual(rc, 0, err)
         self.assertTrue(os.path.isfile(self.out) and os.path.isfile(self.snp))
         self.assertIn(self.snp, out)
+
+
+class SummaryTest(unittest.TestCase):
+    """A template line the plan does not read and the summary cannot: exit 1 before any file
+    is written or replaced."""
+
+    def setUp(self):
+        self.dir = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.dir)
+        with open(SCENE, encoding="utf-8", newline="") as fh:
+            lines = fh.read().split("\n")
+        i = next(i for i, ln in enumerate(lines) if ln.startswith("/config/userrout/in "))
+        parts = lines[i].split(" ")
+        parts[5] = "x"
+        lines[i] = " ".join(parts)
+        self.template = os.path.join(self.dir, "template.scn")
+        with open(self.template, "w", encoding="utf-8", newline="") as fh:
+            fh.write("\n".join(lines))
+        self.plan = os.path.join(self.dir, "plan.json")
+        with open(self.plan, "w", encoding="utf-8") as fh:
+            json.dump({"title": "New Band", "channels": {"1": {"name": "Kick In"}}}, fh)
+        self.out = os.path.join(self.dir, "out.scn")
+        self.snp = os.path.join(self.dir, "out.snp")
+
+    def band_setup(self, *extra):
+        return _run(["band-setup", self.template, self.plan, "-o", self.out, "--snippet",
+                     self.snp, *extra])
+
+    def test_nothing_is_written_or_printed(self):
+        rc, out, err = self.band_setup()
+        self.assertEqual((rc, out, err), (1, "", "x32scene: /config/userrout/in slot 5 holds "
+                                                 "'x', not a number\n"))
+        self.assertEqual(sorted(os.listdir(self.dir)), ["plan.json", "template.scn"])
+
+    def test_with_force_the_originals_are_kept(self):
+        for path in (self.out, self.snp):
+            with open(path, "w", encoding="utf-8") as fh:
+                fh.write("original\n")
+        rc, out, _ = self.band_setup("--force")
+        self.assertEqual((rc, out), (1, ""))
+        for path in (self.out, self.snp):
+            with open(path, encoding="utf-8") as fh:
+                self.assertEqual(fh.read(), "original\n")
+        self.assertEqual(sorted(os.listdir(self.dir)),
+                         ["out.scn", "out.snp", "plan.json", "template.scn"])
 
 
 class RaceTest(unittest.TestCase):

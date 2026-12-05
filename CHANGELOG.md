@@ -3,6 +3,46 @@
 All notable changes to this project are documented here.
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versioning: [SemVer](https://semver.org/).
 
+## [0.13.0] — 2026-12-04
+
+### Added
+- `snippet SCENE -o OUT.snp --like SLOT.snp`: `--filter`'s slice of one scene under the
+  filter in another snippet's header, its categories and strips copied as read. Not with
+  `--filter`, `--strips`, `--edit`, `--bus` or `--only`.
+
+### Changed
+- A user-patch slot (`/config/userrout/in`, `/out`) or the source slot ending a strip's
+  `config` line written with a sign, an underscore or a digit outside ASCII (`+5`, `-1`,
+  `1_0`, `١`, `²`) is not read as a number. Library: `routing.slot_number`.
+
+### Fixed
+- A snippet name holding a double quote, a line feed or a carriage return is refused, exit 1
+  with nothing written: `--name` or the output file's stem in `snippet`, the file's stem
+  in `band-setup --snippet` and `watch --snippet` (before the watch starts). Library:
+  `SnippetHeader.line()` raises `ValueError`; `snippets.check_name`.
+- An error that stops a command on a user-patch slot that is no number names the line and
+  the slot (`/config/userrout/in slot 5 holds 'x', not a number`), not Python's
+  `invalid literal for int()`.
+- `move-inputs` names `/config/userrout/in` when it is missing or short of the slot a
+  channel reads.
+- An FX parameter that takes a number refuses anything else, where it was written into the
+  scene as typed: a word, `2,1`, `-3dB`, `8k`, `7.2k`, `nan`, `inf`. `set-fx --set` and
+  `snippet --edit "set-fx …"` exit 1 and `band-setup` exits 2, with nothing written,
+  naming the parameter. The desk's `k` notation is read as a number and written in the
+  default's format (`6k5` under a `6k50` default is `6k50`). A parameter with a fixed set
+  of values (`ON`, `SER`, `1/2`) is not checked. Library: `fx.set_fx_params` raises
+  `ValueError`; `tables_fx.FX_ENUM_PARAMS`.
+- A `band-setup` plan whose FX parameter is an integer too large for a float exits 2 with a
+  plan error naming the parameter, where it was a traceback. Library: `fx.set_fx_params`
+  raises `ValueError` for one, whatever the parameter.
+- An FX number parameter's value that rounds to zero is written as desk files write zero:
+  `0.0` under a signed default with decimals, where it was `+0.0`, and with no minus under a
+  `k` default, where it was `-0` or `-0.0`.
+- `band-setup` and `set-bus-link` write nothing when the summary they print cannot read the
+  scene: `band-setup`'s template holding a user-patch or source slot that is no number,
+  which the plan does not read; an `/outputs` source `set-bus-link` cannot read. Exit 1 as
+  before, where OUT (and `band-setup`'s `--snippet` file) had been written first.
+
 ## [0.12.0] — 2026-11-23
 
 ### Added
@@ -619,6 +659,7 @@ First release.
 - `docs/capabilities.md`, `format.md`, `console-behavior.md` (including how a file reaches
   the desk and what the desk snaps or rejects), `routing.md`, `stage-sidecar.md`.
 
+[0.13.0]: https://github.com/phierceweb/x32scene/compare/v0.12.0...v0.13.0
 [0.12.0]: https://github.com/phierceweb/x32scene/compare/v0.11.0...v0.12.0
 [0.11.0]: https://github.com/phierceweb/x32scene/compare/v0.10.0...v0.11.0
 [0.10.0]: https://github.com/phierceweb/x32scene/compare/v0.9.0...v0.10.0

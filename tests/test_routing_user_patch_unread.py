@@ -110,7 +110,7 @@ class UserPatchUnreadTest(unittest.TestCase):
 
 class ConfigSlotTest(unittest.TestCase):
     def test_a_line_ending_in_no_slot_number_is_named(self):
-        for tail, last in (("", "YEi"), (" x", "x"), (" 1.5", "1.5")):
+        for tail, last in (("", "YEi"), (" x", "x"), (" 1.5", "1.5"), (" -1", "-1")):
             with self.subTest(tail=tail):
                 sc = with_config_tail(1, tail)
                 want = rf"^/ch/01/config ends in '{last}', not a source slot$"
@@ -120,7 +120,7 @@ class ConfigSlotTest(unittest.TestCase):
                     channel_sources(sc)
 
     def test_a_slot_number_reads_as_before(self):
-        for tail, source in ((" 1", "Local input 1"), (" 0", "OFF"), (" -1", "?"), (" 65", "?")):
+        for tail, source in ((" 1", "Local input 1"), (" 0", "OFF"), (" 65", "?")):
             with self.subTest(tail=tail):
                 self.assertEqual(channel_sources(with_config_tail(1, tail))[0].source, source)
 

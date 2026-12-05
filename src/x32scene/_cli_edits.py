@@ -13,6 +13,7 @@ from ._cli_files import (clean, load_checked, read_checked, refuse_overwrite, wr
 from ._cli_inplace import IN_PLACE, apply_edit
 from ._cli_presets import run_extract_library
 from ._cli_record import RECORD_COMMANDS, run_record
+from ._cli_snippet import snippet_name
 from ._cli_sends import SEND_COMMANDS, run_send_tap
 
 from . import _views, _views_band
@@ -93,8 +94,9 @@ def run_edit(args) -> int:
         refuse_overwrite(args.out, args.scene, force=args.force)
         sc = load_checked(args.scene)
         edit = _buslink.set_bus_link(sc, args.bus, args.state == "on")
+        said = "\n".join(_ports.bus_link_lines(sc, edit))   # can refuse the scene: before the save
         sc.save(args.out)
-        _ports.cmd_set_bus_link(sc, edit, args.out)
+        print(f"{said}\nwrote {args.out}\nLOAD-TEST on the console before a gig.")
         return 0
     if args.cmd in SEND_COMMANDS:
         return run_send_tap(args)
@@ -133,6 +135,7 @@ def run_edit(args) -> int:
         refuse_overwrite(args.out, *inputs, force=args.force)
         if args.snippet:
             refuse_overwrite(args.snippet, *inputs, args.out, force=args.force, flag="--snippet")
+            name = snippet_name(args.snippet)
         forced = {p for p in (args.out, args.snippet) if p and os.path.lexists(p)}
         try:
             template = load_checked(args.template)   # shape-checked here; build() loads its own
@@ -143,12 +146,13 @@ def run_edit(args) -> int:
         files = [(args.out, edited.dump().encode("utf-8"))]
         snip = None
         if args.snippet:
-            name = os.path.splitext(os.path.basename(args.snippet))[0]
             snip = _snippets.make_snippet(template, edited, name)
             if len(snip.scene.lines) > 1:
                 files.append((args.snippet, snip.scene.dump().encode("utf-8")))
+        # the summary can refuse the scene, so it is made before anything is written
+        said = "\n".join(_views_band.band_setup_lines(template, edited, rep, args.out))
         write_all(files, forced)
-        _views_band.cmd_band_setup(template, edited, rep, args.out)
+        print(said)
         if snip is not None and len(files) > 1:
             _views.cmd_snippet(snip, args.snippet)
         elif snip is not None:

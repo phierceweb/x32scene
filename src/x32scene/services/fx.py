@@ -7,15 +7,19 @@ per side; GEQ and GEQ2 write (band order desk-verified), TEQ and TEQ2 read only.
 
 from __future__ import annotations
 
+import math
+import re
 from dataclasses import dataclass
 
 from ..model import HEADER_WIDTH, Scene, check_token
 from ..tables_fx import (
-    FX_DEFAULTS, FX_DISPLAY_TYPE, FX_PARAMS, FX_SIDE_RACK_TYPES, FX_TYPES, GEQ_GAIN_DB,
-    decode_fx, geq_param_names,
+    FX_DEFAULTS, FX_DISPLAY_TYPE, FX_ENUM_PARAMS, FX_PARAMS, FX_SIDE_RACK_TYPES, FX_TYPES,
+    GEQ_GAIN_DB, decode_fx, geq_param_names,
 )
 
 FX_SOURCES = ("INS", *[f"MIX{n}" for n in range(1, 17)], "M/C")
+_K_NOTATION = re.compile(r"(\d+)k(\d+)", re.ASCII)
+_KHZ = re.compile(r"(\d+(?:\.\d+)?)k", re.ASCII)
 
 
 _GEQ_NAMES = {"GEQ": geq_param_names(dual=False), "GEQ2": geq_param_names(dual=True),
@@ -112,9 +116,10 @@ def fx_defaults(code: str) -> list[str]:
 
 
 def format_like(default: str, value: float | int | str) -> str:
-    """A parameter token in the format of the desk's own default for that slot: same
-    decimals, same sign style, the same `k` notation for frequencies. A non-numeric
-    value (an enum token like ``SER`` or ``3/8``) passes through as typed."""
+    """A parameter token in the format of the desk's own default for that slot: the same
+    decimals; a sign under a signed default, zero as desk files write it (``+0``, ``0.0``),
+    never ``-0``; the default's `k` notation from 1000 up. A string ``float()`` does not read
+    (``SER``, ``3/8``, ``7k2``) is returned as typed; ``nan`` and ``inf`` are formatted."""
     if isinstance(value, str):
         try:
             value = float(value)
@@ -124,7 +129,8 @@ def format_like(default: str, value: float | int | str) -> str:
         digits = len(default.split("k")[1])
         if value >= 1000:
             return f"{value / 1000:.{digits}f}".replace(".", "k")
-        return f"{value:.0f}" if digits == 1 else f"{value:.1f}"
+        tok = f"{value:.0f}" if digits == 1 else f"{value:.1f}"
+        return tok.lstrip("-") if float(tok) == 0 else tok
     sign = "+" if default.startswith("+") or default.startswith("-") and default != "-0" else ""
     if "." in default:
         tok = f"{value:{sign}.{len(default.split('.')[1])}f}"
@@ -132,7 +138,42 @@ def format_like(default: str, value: float | int | str) -> str:
         tok = f"{value:{sign}.0f}"
     if tok.startswith("-") and float(tok) == 0:
         return format_like(default, 0)
-    return tok.replace("+0.", "0.") if sign and tok.startswith("+0.") and float(value) == 0 else tok
+    return tok.replace("+0.", "0.") if sign and tok.startswith("+0.") and float(tok) == 0 else tok
+
+
+def _read_number(value: float | int | str) -> float | None:
+    if not isinstance(value, str):
+        return float(value)
+    k = _K_NOTATION.fullmatch(value)
+    try:
+        return float(f"{k[1]}.{k[2]}e3") if k else float(value)
+    except ValueError:
+        return None
+
+
+def _number(code: str, name: str, default: str, value: float | int | str) -> float:
+    """A number parameter's value; anything else raises ValueError naming the parameter."""
+    num = _read_number(value)
+    if num is not None and math.isfinite(num):
+        return num
+    khz = _KHZ.fullmatch(value) if isinstance(value, str) and "k" in default else None
+    if khz and math.isfinite(hz := float(f"{khz[1]}e3")):
+        hint = f"; for {khz[1]} kHz type {format_like('0', hz)} or {format_like(default, hz)}"
+    elif "k" in default:
+        hint = f" (the default is {default}, or {format_like('0', _read_number(default))})"
+    else:
+        hint = f" (the default is {default})"
+    what = "not a number" if num is None else "not a finite number"
+    raise ValueError(f"{code} {name!r} = {value!r}: {what}{hint}")
+
+
+def _refuse_too_large(code: str, name: str, value: float | int | str) -> None:
+    """Any kind of parameter: format_like() formats a number as a float."""
+    if isinstance(value, int):
+        try:
+            float(value)
+        except OverflowError:
+            raise ValueError(f"{code} {name!r} = {value!r}: too large") from None
 
 
 def set_fx_type(scene: Scene, slot: int, code: str) -> None:
@@ -166,7 +207,10 @@ def set_fx_source(scene: Scene, slot: int, left: str, right: str | None = None) 
 
 def set_fx_params(scene: Scene, slot: int, values: dict[str, float | int | str]) -> dict[str, str]:
     """Set parameters by name with values formatted like the desk's defaults; returns each
-    name's token as written. Every value is checked before any is written."""
+    name's token as written. A number parameter, one in ``FX_PARAMS`` but not
+    ``FX_ENUM_PARAMS``, takes a finite number or a string that reads as one (the desk's
+    ``7k2`` included), else ValueError; an integer too large for a float is a ValueError
+    for any parameter. Every value is checked before any is written."""
     tline = scene.get(f"/fx/{slot}")
     if not tline or not tline.args:
         raise KeyError(f"no /fx/{slot}")
@@ -175,12 +219,17 @@ def set_fx_params(scene: Scene, slot: int, values: dict[str, float | int | str])
         _refuse_unwritable(code)
     defaults = fx_defaults(code)
     names = param_names(code)
+    enums = FX_ENUM_PARAMS.get(code, ())
     written = {}
     for name, value in values.items():
         if name not in names:
             raise ValueError(f"{name!r} is not a {code} parameter; "
                              f"see `x32scene fx-types {code}`")
-        written[name] = format_like(defaults[names.index(name)], value)
+        _refuse_too_large(code, name, value)
+        default = defaults[names.index(name)]
+        if code in FX_PARAMS and name not in enums:
+            value = _number(code, name, default, value)
+        written[name] = format_like(default, value)
         _check_range(code, name, written[name])
     for name, tok in written.items():
         set_fx_param(scene, slot, name, tok)

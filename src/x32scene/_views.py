@@ -172,19 +172,21 @@ def cmd_diff_by_strip(a: Scene, b: Scene) -> None:
     changed scene line naming only the fields that moved."""
     changes = diff(a, b)
     print(f"{len(changes)} changed path(s):")
-    print_by_strip(b, changes)
+    for line in by_strip_lines(b, changes):
+        print(line)
 
 
-def print_by_strip(scene: Scene, changes: list[Change], mirrored=frozenset()) -> None:
+def by_strip_lines(scene: Scene, changes: list[Change], mirrored=frozenset()) -> list[str]:
     """``changes`` in words, one block per strip or section; ``scene`` is the after side.
     A path in ``mirrored`` is marked ``(mirrored)``."""
-    group = None
+    lines, group = [], None
     for d in describe_all(scene, changes):
         if d.group != group:
             group = d.group
-            print(d.label)
+            lines.append(d.label)
         mark = "  (mirrored)" if d.path in mirrored else ""
-        print(f"  {d.what:<18} {_fields_text(d)}{mark}")
+        lines.append(f"  {d.what:<18} {_fields_text(d)}{mark}")
+    return lines
 
 
 def cmd_history(lib: list[tuple[str, Scene]], paths: list[str]) -> None:

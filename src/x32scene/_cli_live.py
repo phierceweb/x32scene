@@ -2,13 +2,13 @@
 
 from __future__ import annotations
 
-import os
 import sys
 
 from . import _json
 from . import _views
 from . import _views_desk as _vdesk
 from ._cli_files import load_checked, refuse_overwrite
+from ._cli_snippet import snippet_name
 from .services import buslink as _buslink
 from .services import osc as _osc
 from .services import osc_pull as _pull
@@ -20,6 +20,7 @@ def run_watch(args) -> int:
     """Exit 2 when the desk does not answer the start snapshot; Ctrl-C ends a watch with 0."""
     if args.snippet is not None:
         refuse_overwrite(args.snippet, args.reference, force=args.force, flag="--snippet")
+        name = snippet_name(args.snippet)
     ref = load_checked(args.reference)
     port = _osc.X32_PORT
     with _osc.UdpTransport(args.ip, port) as link:
@@ -65,7 +66,7 @@ def run_watch(args) -> int:
     summary, end = w.summary(), w.end_scene()
     snip = None
     if args.snippet and summary.net:
-        snip = _snippets.make_snippet(start, end, os.path.splitext(os.path.basename(args.snippet))[0],
+        snip = _snippets.make_snippet(start, end, name,
                                       {c.path for c in summary.net}.__contains__)
     carried = snip is not None and len(snip.scene.lines) > 1
     written = False

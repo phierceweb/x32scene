@@ -108,9 +108,3 @@ def bus_link_lines(scene: Scene, edit: BusLinkEdit) -> list[str]:
         lines.append("  outputs fed from the pair (IEM / wedge feeds affected):")
         lines += [f"    {bank} {n:02d} <- bus {bus}" for bank, n, bus in feeds]
     return lines
-
-
-def cmd_set_bus_link(scene: Scene, edit: BusLinkEdit, out: str) -> None:
-    print("\n".join(bus_link_lines(scene, edit)))
-    print(f"wrote {out}")
-    print("LOAD-TEST on the console before a gig.")

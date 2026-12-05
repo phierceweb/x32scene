@@ -8,6 +8,7 @@ import unittest
 from x32scene import Scene
 from x32scene.model import Line
 from x32scene.services.routing import channel_sources, resolve_in_slot_number
+from x32scene.services.routing_edit import set_input
 from x32scene.services.snippet_filter import (STRIP_CATEGORIES, filtered_snippet,
                                               header_from_names)
 from x32scene.services.snippets import EVENTTYP_BITS, SnippetHeader, read_header, snippet_lines
@@ -123,6 +124,16 @@ class FilteredSnippetTest(unittest.TestCase):
             with self.subTest(filter=name):
                 self.assertEqual(len(self.check(header)), lines)
 
+    def test_one_small_filter_line_by_line(self):
+        header = header_from_names("hand", ["Mute", "Preamp HA"], ["ch3", "main/st"])
+        snip = filtered_snippet(self.sc, header)
+        self.assertEqual([ln.raw.rstrip() for ln in snip.scene.lines],
+                         ['#4.0# "hand" 129 4 0 64 1',
+                          "/ch/03/preamp +0.0 OFF ON 24  84",
+                          "/ch/03/mix/on ON",
+                          "/main/st/mix/on ON",
+                          "/headamp/002 +16.0 OFF"])
+
     def test_any_filter_takes_covered_lines_only(self):
         rng = random.Random(11)
         for _ in range(50):
@@ -136,6 +147,12 @@ class FilteredSnippetTest(unittest.TestCase):
                          ["/ch/01/preamp", "/headamp/000"])
         self.assertEqual(self.amps(SnippetHeader("ha", 1, 0, 0xFFFFFFFF, 0xFFFF)), [])
         self.assertEqual(self.amps(SnippetHeader("ha", 1, 1 << 29, 0, 0)), [])   # ch 30: no head amp
+
+    def test_channel_32_carries_its_head_amp(self):
+        only_32 = SnippetHeader("ha", 1, 1 << 31, 0, 0)
+        self.assertEqual(self.amps(only_32), [])    # the fixture's ch 32 reads the USB card
+        set_input(self.sc, 32, "local 9")
+        self.assertEqual(self.check(only_32), ["/ch/32/preamp", "/headamp/008"])
 
     def test_a_body_line_is_the_scene_line_as_written(self):
         snip = filtered_snippet(self.sc, FILTERS["one vocal"][2])

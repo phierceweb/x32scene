@@ -132,8 +132,8 @@ def _build_parser(description: str | None) -> argparse.ArgumentParser:
                                        "between two scenes, edits applied to one, or the "
                                        "lines of one a filter selects")
     s.add_argument("scenes", nargs="+", metavar="SCENE",
-                   help="A B for a delta; one scene with --edit, or with --bus/--only/--filter "
-                        "to take those lines as they are")
+                   help="A B for a delta; one scene with --edit, or with "
+                        "--bus/--only/--filter/--like to take those lines as they are")
     _out(s, metavar="OUT.snp")
     s.add_argument("--edit", action="append", default=[], metavar='"set-eq 5 2 --gain 3"',
                    help="an edit command without its scene and -o, applied in memory "
@@ -155,6 +155,10 @@ def _build_parser(description: str | None) -> argparse.ArgumentParser:
                    help="the strips --filter applies to: ch1-14,ch17, auxin, fxrtn, bus9-10, "
                         "mtx, dca, main/st, main/m; a bare family is all of it (repeatable, "
                         "comma-separated)")
+    s.add_argument("--like", metavar="SLOT.snp",
+                   help="one scene's lines the filter in this snippet's header recalls: "
+                        "--filter's slice, the filter read from a file instead of typed (not "
+                        "with --filter, --strips, --edit, --bus or --only)")
     _add_fx_routing(sub, _out)
     s = sub.add_parser("transplant", help="carry lines from SRC into DST and touch nothing "
                                           "else: a monitor bus, path patterns, channel sections")

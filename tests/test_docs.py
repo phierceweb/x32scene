@@ -1,5 +1,6 @@
 """Doc-sync gates: every subcommand has a row in `docs/cli.md`, each flag is in its own
-command's rows and no row names a flag its command lacks; `docs/README.md` indexes every doc;
+command's rows, in the command or the Flags cell, and no row names a flag its command lacks;
+`docs/README.md` indexes every doc;
 relative links resolve, and a `#fragment` to a heading by GitHub's anchor rules."""
 
 from __future__ import annotations
@@ -36,6 +37,13 @@ def _rows() -> dict[str, list[str]]:
     return rows
 
 
+def _flag_cells(lines: list[str]) -> str:
+    """Where rows document a flag: the command cell and the Flags cell, not the prose
+    between them."""
+    cells = [[c.strip() for c in re.split(r"(?<!\\)\|", line)[1:-1]] for line in lines]
+    return "\n".join(f"{c[0]}\n{c[-1]}" for c in cells)
+
+
 def _names(text: str, flag: str) -> bool:
     return re.search(rf"(?<![\w-]){re.escape(flag)}(?![\w-])", text) is not None
 
@@ -59,7 +67,7 @@ def test_every_flag_is_in_its_own_commands_rows():
     rows = _rows()
     missing = {}
     for name, sp in _subparsers().items():
-        text = "\n".join(rows.get(name, []))
+        text = _flag_cells(rows.get(name, []))
         writes = any("-o" in a.option_strings for a in sp._actions)
         gaps = []
         for a in sp._actions:
@@ -71,6 +79,11 @@ def test_every_flag_is_in_its_own_commands_rows():
         if gaps:
             missing[name] = gaps
     assert not missing, f"flags missing from their command's rows in docs/cli.md: {missing}"
+
+
+def test_a_flag_named_only_in_a_rows_prose_is_not_documented():
+    row = "| `x SCENE --to A\\|B` | reads it as `--json` would | `--all` (every one) |"
+    assert [f for f in ("--to", "--json", "--all") if _names(_flag_cells([row]), f)] == ["--to", "--all"]
 
 
 def test_every_variable_a_flag_falls_back_to_is_in_that_commands_help():

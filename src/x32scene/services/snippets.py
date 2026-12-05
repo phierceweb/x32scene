@@ -41,6 +41,13 @@ _SPLIT_ROUTING = {"IN": ["1-8", "9-16", "17-24", "25-32", "AUX"],
                   "PLAY": ["1-8", "9-16", "17-24", "25-32", "AUX"]}
 
 
+def check_name(name: str) -> None:
+    """ValueError for a name a snippet header cannot carry: one holding a double quote, a line
+    feed or a carriage return."""
+    if '"' in name or "\n" in name or "\r" in name:
+        raise ValueError(f"a snippet name cannot hold a double quote or a line break: {name!r}")
+
+
 @dataclass
 class SnippetHeader:
     name: str
@@ -50,6 +57,7 @@ class SnippetHeader:
     maingrps: int = 0
 
     def line(self) -> str:
+        check_name(self.name)
         masks = " ".join(str(_signed32(m)) for m in
                          (self.eventtyp, self.channels, self.auxbuses, self.maingrps))
         return f'#4.0# "{self.name}" {masks} 1'.ljust(HEADER_WIDTH)

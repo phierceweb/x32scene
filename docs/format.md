@@ -511,7 +511,7 @@ and `--scope` overrides the header (`/delay` is then HA Config). `extract-preset
 - `/fx/N/source MIXmm` — which bus feeds the slot.
 - `/fx/N/par …` — **positional and specific to the effect type.**
 
-x32scene maps the parameter order for every effect type (`services/fx.py`), each
+x32scene maps the parameter order for every effect type (`tables_fx.py`), each
 corroborated against a line a console wrote — saved scenes, a desk's effect-preset
 library, and the default parameter line the desk returns for each type. Two published
 tables disagree with the desk: the stereo enhancer has a ninth parameter (`Solo`), and the
@@ -522,6 +522,17 @@ a console for `GEQ` and `GEQ2` — X32-Edit labels the faders 20 … 20k, and a 
 to `par` 1 moved the 20 Hz fader, to 31 the 20 kHz one, to 33 the B side's 20 Hz. Gains are
 `-15.0`…`15.0` written as `3.0`, `-6.0`, `0.0`, no plus sign. `TEQ` and `TEQ2` are assumed
 to match and stay read-only.
+
+A parameter is a number or one of a fixed set of tokens, as Maillot's tables list it
+(`linf` or `logf` against `enum`); `tables_fx.FX_ENUM_PARAMS` names the 142 enums. A
+number parameter keeps the format of the desk's default for its slot: the same decimals;
+under a signed default such as `-15`, a sign (`+5`), with zero written as desk files write
+it there, `+0`, or `0.0` with decimals; no minus on a value that rounds to zero; and under
+a default in `k` notation (`7k2` is 7200) a value from 1000 up keeps the default's digits
+after the `k`, while one below 1000 is a plain number, whole under a one-digit default such
+as `7k2` and with one decimal under a two-digit one such as `6k50`.
+An enum's tokens are words (`ON`, `SER`), fractions (`1/2`, `1/4X`) and numbers that are
+labels rather than values: a combinator's ratio `3`, a PQ5's mid frequency `1k5`.
 
 ## Verified vs inferred
 

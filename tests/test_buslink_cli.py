@@ -36,7 +36,8 @@ class SetBusLinkCliTest(unittest.TestCase):
             self.assertIn("sender sends", text)
             self.assertIn("/bus/14/mix", text)
             self.assertIn("no output is fed from bus 13 or 14", text)
-            self.assertTrue(text.rstrip().endswith("LOAD-TEST on the console before a gig."))
+            self.assertTrue(text.endswith(f"\nwrote {out}\nLOAD-TEST on the console before a "
+                                          "gig.\n"), text)
 
     def test_unlink_names_the_outputs_the_pair_feeds(self):
         with tempfile.TemporaryDirectory() as d:
@@ -69,6 +70,21 @@ class SetBusLinkCliTest(unittest.TestCase):
                 with self.subTest(argv=argv):
                     self.assertEqual(_run("set-bus-link", EXAMPLE, *argv, "-o", out)[0], 1)
                     self.assertFalse(os.path.exists(out))
+
+    def test_a_summary_that_cannot_be_made_writes_nothing(self):
+        lines = Scene.load(EXAMPLE).dump().split("\n")
+        i = next(i for i, ln in enumerate(lines) if ln.startswith("/outputs/main/01 "))
+        parts = lines[i].split(" ")
+        parts[1] = "²"
+        lines[i] = " ".join(parts)
+        with tempfile.TemporaryDirectory() as d:
+            scene, out = os.path.join(d, "in.scn"), os.path.join(d, "out.scn")
+            with open(scene, "w", encoding="utf-8", newline="") as fh:
+                fh.write("\n".join(lines))
+            code, text, err = _run("set-bus-link", scene, "14", "on", "-o", out)
+            self.assertEqual((code, text), (1, ""))
+            self.assertEqual(len(err.splitlines()), 1, err)
+            self.assertFalse(os.path.exists(out))
 
     def test_snippet_edit_refuses_it_and_writes_nothing(self):
         with tempfile.TemporaryDirectory() as d:

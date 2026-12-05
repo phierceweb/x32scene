@@ -36,7 +36,8 @@ class HeadAmpLineTest(unittest.TestCase):
                        "+22.50 OFF", "+22 OFF", "loud OFF", "+inf OFF", "nan OFF", "+22.5 on",
                        "+22.5 1", "+22.5", "+22.5 OFF 1", "", "+060.0 ON", "+00.0 OFF",
                        "+05.0 OFF", "-012.0 OFF", "+.5 OFF", "+5. OFF", "+\uff12\uff12.5 ON",
-                       "+\u0662\u0662.5 ON", "+22.\u0665 ON"):
+                       "+\u0662\u0662.5 ON", "+22.\u0665 ON", "+005 OFF", "+0,5 OFF",
+                       "\u22125.0 OFF", "\uff0b5.0 OFF"):
             for scopes in (None, ["ha"]):
                 with self.subTest(fields=fields, scopes=scopes):
                     line = f"/headamp/000 {fields}".rstrip()
@@ -46,6 +47,10 @@ class HeadAmpLineTest(unittest.TestCase):
                                      f"preset {line}: a head-amp line carries a gain from -12.0 "
                                      "to +60.0 written like +19.0, then ON or OFF")
                     self.assertEqual(self.sc.dump(), self.before)
+
+    def test_a_gain_off_the_half_db_step_is_applied(self):
+        apply_preset(self.sc, 1, preset("/headamp/000 +1.3 ON"), ["ha"])
+        self.assertEqual(self.sc.get("/headamp/000").raw, "/headamp/000 +1.3 ON")
 
     def test_a_line_that_is_not_written_is_not_checked(self):
         bad = preset("/headamp/000 +999 FOO")

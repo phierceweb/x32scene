@@ -10,7 +10,7 @@ from __future__ import annotations
 from ..model import Scene
 from ..tables import ROUTING_BLOCKS, USERROUT_SLOTS, decode_out_source, decode_source
 from .preflight_config import Finding, fail_unknown, mapping, numbered_items, want_str
-from .routing import routing_blocks
+from .routing import routing_blocks, slot_number
 
 SECTIONS = frozenset({"routing"})
 _KEYS = frozenset({"mode", "blocks", "userrout"})
@@ -39,7 +39,7 @@ def _shape(scene: Scene, out: list[Finding]) -> None:
             out.append(Finding("FAIL", area, f"{path} missing — cannot verify", path))
         elif len(ln.args) != slots:
             out.append(Finding("FAIL", area, f"carries {len(ln.args)} slot(s), not {slots}", path))
-        elif not all(a.isdigit() for a in ln.args):
+        elif any(slot_number(a) is None for a in ln.args):
             out.append(Finding("FAIL", area, "carries a non-numeric slot", path))
 
 
@@ -81,11 +81,10 @@ def _check_userrout(scene: Scene, ur: dict, out: list[Finding]) -> None:
                 out.append(Finding("FAIL", area, f"slot {slot}: line "
                                    f"{'missing' if not toks else f'carries only {len(toks)} slot(s)'}"
                                    " — cannot verify", path))
-            elif not toks[slot - 1].isdigit():
+            elif (got := slot_number(toks[slot - 1])) is None:
                 out.append(Finding("FAIL", area, f"slot {slot} holds {toks[slot - 1]!r}, not "
                                    "a number", path))
-            elif int(toks[slot - 1]) != want:
-                got = int(toks[slot - 1])
+            elif got != want:
                 out.append(Finding("FAIL", area, f"slot {slot} holds {got} "
                                    f"({_DECODE[which](got)}), expected {want} "
                                    f"({_DECODE[which](want)})", path))

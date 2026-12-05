@@ -118,7 +118,8 @@ class SnippetFilterCliTest(unittest.TestCase):
     def test_the_other_modes_say_how_a_filter_is_taken(self):
         rc, _, err = run("snippet", EXAMPLE, "-o", self.out)
         self.assertEqual(rc, 1)
-        self.assertIn("one scene with --bus/--only/--filter (those lines as they are)", err)
+        self.assertIn("one scene with --bus/--only/--filter/--like (those lines as they are)",
+                      err)
 
 
 if __name__ == "__main__":

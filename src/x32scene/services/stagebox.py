@@ -12,7 +12,7 @@ from dataclasses import dataclass
 from ..model import Line, Scene
 from ..tables import decode_source, routing_block_names
 from .routing import (config_slot, in_line_fault, input_bank, resolve_in_slot_number,
-                      uin_in_index, unwritten_in_block)
+                      slot_number, uin_in_index, unwritten_in_block)
 
 _PORT_BASE = {"A": 32, "B": 80}
 
@@ -62,8 +62,9 @@ def _plan_move(scene: Scene, ch: int, aes_input: int, port: str) -> tuple[int, i
                          "not supported by this transform")
     uin = scene.get("/config/userrout/in")
     if uin is None or not 0 <= idx < len(uin.args):
-        raise ValueError(f"userrout/in index {idx} out of range — "
-                         f"malformed /config/routing/{input_bank(scene)} block?")
+        held = "is missing" if uin is None else f"carries only {len(uin.args)} slot(s)"
+        raise ValueError(f"ch{ch:02d} reads user-in slot {idx + 1}, and /config/userrout/in "
+                         f"{held} — nothing to move")
     return idx, _PORT_BASE[port] + aes_input, resolve_in_slot_number(scene, slot)
 
 
@@ -88,8 +89,8 @@ def _readers(scene: Scene) -> Iterator[tuple[str, int, str, int | None, int, int
         for fam, count in (("ch", 32), ("auxin", 8)):
             for n in range(1, count + 1):
                 cfg = scene.get(f"/{fam}/{n:02d}/config")
-                if cfg and cfg.args and cfg.args[-1].isdigit():
-                    slot = int(cfg.args[-1])
+                slot = slot_number(cfg.args[-1]) if cfg and cfg.args else None
+                if slot is not None:
                     yield (fam, n, bank, uin_in_index(scene, slot, bank=bank),
                            resolve_in_slot_number(scene, slot, bank=bank), slot)
 

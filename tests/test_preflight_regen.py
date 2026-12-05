@@ -25,6 +25,7 @@ EXAMPLE_CONFIG = os.path.join(os.path.dirname(__file__), "..", "config",
                               "example-preflight.json")
 DAY = date(2026, 9, 12)
 IN_LINE = "/config/routing/IN UIN1-8 UIN9-16 A1-8 UIN25-32 AUX1-4"
+PLAY_LINE = "/config/routing/PLAY CARD1-8 CARD9-16 CARD17-24 UIN25-32 AUX1-4"
 
 
 def _generated(path: str) -> dict:
@@ -215,6 +216,25 @@ class InversionTest(unittest.TestCase):
                       else _without(text, "/config/routing/IN "))
                 doc = json.loads(dumps(regenerate(sc, EXAMPLE, DAY)))
                 self.assertEqual(doc["channels"]["30"]["source"], resolve_in_slot(sc, 39))
+                self.assertEqual(preflight(sc, doc), preflight(sc, {}))
+
+    def test_under_play_sources_follow_the_play_line(self):
+        text = (_fixture_text().replace("/config/routing REC", "/config/routing PLAY")
+                .replace('/ch/30/config "Click" 1 WHi 30', '/ch/30/config "Click" 1 WHi 39'))
+        cases = {"whole": (PLAY_LINE, "USB Card (DAW) 1", "AES50-A input 9"),
+                 "three blocks": (PLAY_LINE.rsplit(" ", 2)[0], "USB Card (DAW) 1", None),
+                 "missing": (None, None, None),
+                 "no user patch": (PLAY_LINE, "USB Card (DAW) 1", None)}
+        for case, (line, ch1, ch25) in cases.items():
+            with self.subTest(line=case):
+                sc = (Scene.parse(text.replace(PLAY_LINE, line)) if line
+                      else _without(text, "/config/routing/PLAY "))
+                if case == "no user patch":
+                    sc = _without(sc.dump(), "/config/userrout/in ")
+                doc = json.loads(dumps(regenerate(sc, EXAMPLE, DAY)))
+                self.assertEqual(doc["channels"]["30"]["source"], "USB player L")
+                self.assertEqual(doc["channels"]["1"].get("source"), ch1)
+                self.assertEqual(doc["channels"]["25"].get("source"), ch25)
                 self.assertEqual(preflight(sc, doc), preflight(sc, {}))
 
     def test_a_policy_the_scene_breaks_is_written_false(self):

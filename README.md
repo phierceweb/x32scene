@@ -1,6 +1,6 @@
 # x32scene
 
-[![PyPI](https://img.shields.io/pypi/v/x32scene)](https://pypi.org/project/x32scene/)
+[![PyPI](https://img.shields.io/pypi/v/x32scene)](https://pypi.org/project/x32scene/) · [Project page](https://phierceweb.com/projects/x32scene/)
 
 Create X32 / M32 console files on the fly. Build, update, modify, transfer settings using AI via Python.
 

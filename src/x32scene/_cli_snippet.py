@@ -4,6 +4,7 @@ one filter's slice as it is."""
 from __future__ import annotations
 
 import contextlib
+import dataclasses
 import io
 import os
 import shlex
@@ -11,7 +12,7 @@ import shlex
 from pw_foundation.exceptions import InvalidInputError
 
 from . import _views
-from ._cli_files import load_checked, refuse_overwrite
+from ._cli_files import load_checked, read_checked, refuse_overwrite
 from ._cli_inplace import IN_PLACE, apply_edit
 from ._cli_strips import NOT_IN_SNIPPET, STRIP_COMMANDS
 from .model import Scene
@@ -61,20 +62,50 @@ def _carried_edit(sc: Scene, text: str, parsed) -> str:
     return row
 
 
-def _run_filtered(args, name: str) -> int:
-    """One scene's lines under a filter typed by name, the header being the filter."""
-    if not args.filter:
-        raise InvalidInputError("--strips names the strips of a --filter: add the categories, "
-                                'such as --filter "Send 9-12"')
-    if len(args.scenes) != 1 or args.edit or args.bus or args.only:
-        raise InvalidInputError("--filter takes one scene, and not --edit, --bus or --only")
+def snippet_name(out: str, name: str | None = None) -> str:
+    """The name a snippet written to ``out`` carries, ``name`` or the file's stem; refused
+    here, before anything is written, when its header could not carry it."""
+    name = name or os.path.splitext(os.path.basename(out))[0]
+    try:
+        _snippets.check_name(name)
+    except ValueError as e:
+        raise InvalidInputError(str(e)) from e
+    return name
+
+
+def _typed_filter(args, name: str) -> _snippets.SnippetHeader:
+    """The header --filter and --strips spell."""
     header = _filter.header_from_names(name, args.filter, args.strips)
     gated = header.eventtyp & _filter.STRIP_CATEGORIES
     if gated and not (header.channels or header.auxbuses or header.maingrps):
         first = header.describe()["filters"][0]
         raise InvalidInputError(f"{first} is recalled per strip: name the strips with "
                                 "--strips, such as --strips ch1-8,bus9-10")
-    refuse_overwrite(args.out, args.scenes[0], force=args.force)
+    return header
+
+
+def _read_filter(path: str, name: str) -> _snippets.SnippetHeader:
+    """The filter in the header of the snippet at ``path``, as it is, under ``name``."""
+    like = _snippets.read_header(read_checked(path))
+    if like is None:
+        raise InvalidInputError(f"--like {path}: its first line is no snippet header")
+    return dataclasses.replace(like, name=name)
+
+
+def _run_filtered(args, name: str) -> int:
+    """One scene's lines under a filter, typed by name or read from a snippet's header; the
+    header written is that filter."""
+    like = args.like is not None
+    if like and (args.filter or args.strips):
+        raise InvalidInputError("--like is the whole filter: not with --filter or --strips")
+    if not like and not args.filter:
+        raise InvalidInputError("--strips names the strips of a --filter: add the categories, "
+                                'such as --filter "Send 9-12"')
+    if len(args.scenes) != 1 or args.edit or args.bus or args.only:
+        raise InvalidInputError(f"{'--like' if like else '--filter'} takes one scene, and "
+                                "not --edit, --bus or --only")
+    header = _read_filter(args.like, name) if like else _typed_filter(args, name)
+    refuse_overwrite(args.out, args.scenes[0], *([args.like] if like else []), force=args.force)
     snip = _filter.filtered_snippet(load_checked(args.scenes[0]), header)
     if len(snip.scene.lines) == 1:
         raise InvalidInputError(f"the filter selects no line of {args.scenes[0]}")
@@ -85,14 +116,14 @@ def _run_filtered(args, name: str) -> int:
 
 def run_snippet(args) -> int:
     """Write the snippet; a refusal raises, nothing written."""
-    name = args.name or os.path.splitext(os.path.basename(args.out))[0]
-    if args.filter or args.strips:
+    name = snippet_name(args.out, args.name)
+    if args.filter or args.strips or args.like is not None:
         return _run_filtered(args, name)
     absolute = len(args.scenes) == 1 and not args.edit and (args.bus or args.only)
     if len(args.scenes) != (1 if args.edit or absolute else 2):
         raise InvalidInputError("snippet takes two scenes (a delta), one scene with --edit, "
-                                "or one scene with --bus/--only/--filter (those lines as "
-                                "they are)")
+                                "or one scene with --bus/--only/--filter/--like (those lines "
+                                "as they are)")
     # an --edit can name a preset to load: an input the arguments do not reveal, so
     # every edit is parsed before the guard runs
     edits = [parse_edit(text, args.scenes[0]) for text in args.edit]
