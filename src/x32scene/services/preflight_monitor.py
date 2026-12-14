@@ -11,7 +11,7 @@ from __future__ import annotations
 from ..model import Scene
 from ..tables import OUTPUT_BANKS, SEND_STRIPS, decode_tap, send_is_live, tap_to_bus
 from .preflight_config import Finding, fail_unknown, mapping, want_bool, want_index
-from .routing import routing_blocks, userrout
+from .routing import routing_blocks, unreadable_slot, userrout
 from .routing_out import jack_outputs, output_reach, output_sources
 
 SECTIONS = frozenset({"monitor"})
@@ -61,6 +61,10 @@ def _reachable(scene: Scene, physical: int | None, out: list[Finding]) -> None:
         out.append(Finding("FAIL", "monitor", "require_reachable needs physical_outputs, or "
                            "the model from --console or X32SCENE_CONSOLE — the scene does not "
                            "record the console"))
+        return
+    if (bad := unreadable_slot(scene, "out")) is not None:
+        out.append(Finding("FAIL", "monitor", f"cannot be checked: {bad}",
+                           "/config/userrout/out"))
         return
     if not (routing_blocks(scene, "AES50A") or routing_blocks(scene, "AES50B")
             or userrout(scene, "out")):

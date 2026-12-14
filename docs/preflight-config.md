@@ -264,6 +264,15 @@ absent from that line — it was not checked and the report does not imply it wa
 `--json` emits the same findings and coverage for a machine. Exit 0 when nothing failed,
 1 when any finding is a `FAIL`. A `WARN` does not fail the run.
 
+A user-patch line that holds a slot that is no number is a `FAIL` under `userrout in` or
+`userrout out`, whatever the config declares, naming the first such slot:
+`/config/userrout/in slot 5 holds '²', not a number`. A slot the config pins under
+`routing.userrout` that holds no number fails its pin as well. While the user-in line holds
+one, a channel fed through a `UIN` block reports `cannot be checked:` and the same words in
+place of its `source`, `gain` and `phantom` checks; while the user-out line holds one,
+`record` and `monitor.require_reachable` do, whether or not a routing block reads it. Every
+other check runs.
+
 ## Generating one
 
 ```bash
@@ -301,12 +310,15 @@ What it cannot write:
   ([console models](#console-models)); without one, neither is.
 - **The [stage sidecar](stage-sidecar.md).** Cabling is not in the file.
 - **A value its check could not verify.** A policy — `stereo_pairs`,
-  `require_live_senders`, `require_send_symmetry` — is written `true` only when every line
-  it reads is present and the scene passes it, and `false` or left out of the list
-  otherwise. A value read from a missing, short or unreadable line is left out: one absent
-  send line drops that bus's `tap`, and a non-numeric gain drops that `gain`. A routing
-  line that is missing, or does not reach a slot, drops what resolves through it: a
-  channel's `source`, `gain` and `phantom`, or a `record` track. One strip without its
+  `require_live_senders`, `require_send_symmetry`, `require_reachable` — is written `true`
+  only when every line it reads is present and readable and the scene passes it, and
+  `false` or left out of the list otherwise. A value read from a missing, short or
+  unreadable line is left out: one absent send line drops that bus's `tap`, and a
+  non-numeric gain drops that `gain`. A routing line that is missing or does not reach a
+  slot drops what resolves through it: a channel's `source`, `gain` and `phantom`, or a
+  `record` track. A user-in slot that is no number drops the `source`, `gain` and `phantom`
+  of every channel fed through a `UIN` block, and a user-out slot that is no number drops
+  `record`. One strip without its
   `/grp` line drops `members` from every DCA or mute group, since any strip could belong
   to any group.
 

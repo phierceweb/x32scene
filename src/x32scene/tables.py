@@ -4,6 +4,11 @@ from __future__ import annotations
 
 import re
 
+from .model import slot_number
+
+# characters of a snippet name X32-Edit lists (firmware 4.06); the file carries any length
+SNIPPET_NAME_SHOWN = 16
+
 # Strips that can send to a mix bus, in console order — a monitor mix is not only channels.
 SEND_STRIPS = (
     [f"/ch/{n:02d}" for n in range(1, 33)]
@@ -31,8 +36,8 @@ def strip_path(strip: int | str) -> str:
     path = strip.rstrip("/")
     fam, _, num = path.rpartition("/")
     width = _STRIP_WIDTH.get(fam)
-    if width and num.isdigit():
-        return f"{fam}/{int(num):0{width}d}"
+    if width and (n := slot_number(num)) is not None:
+        return f"{fam}/{n:0{width}d}"
     return path
 
 

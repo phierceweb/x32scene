@@ -3,6 +3,8 @@ decoded into words (protocol document, User Definable Controls chapter)."""
 
 from __future__ import annotations
 
+from ..model import slot_number
+
 _PAGES = {"0": ("Channel", {"0": "Home", "1": "Config", "2": "Gate", "3": "Dyn", "4": "EQ",
                             "5": "Mix", "6": "Main", "S": "Sends on faders"}),
           "1": ("Meter", {"0": "Channel", "1": "Mix Bus", "2": "Aux/FX", "3": "In/Out", "4": "RTA"}),
@@ -50,10 +52,6 @@ def strip_name(n: int) -> str:
     return {70: "Main LR", 71: "Main M/C"}.get(n, f"strip {n}")
 
 
-def _int(s: str) -> int | None:
-    return int(s) if s.isdigit() else None
-
-
 def strip_index(code: str, *, button: bool) -> int | None:
     """The two-digit strip index (00 = channel 1) an assignment names by number, or None.
 
@@ -61,12 +59,13 @@ def strip_index(code: str, *, button: bool) -> int | None:
     whose target is a channel. The index is always characters 1-2 of the code."""
     code = code.strip('"')
     k, xx = code[:1], code[1:3]
-    if len(xx) != 2 or not xx.isdigit():
+    if len(xx) != 2 or slot_number(xx) is None:
         return None
     if button:
         named = k in ("O", "I") or (k == "P" and len(code) >= 5 and code[3] == "0")
     else:
-        named = k in ("F", "P") or (k == "S" and len(code) >= 5 and code[3:5].isdigit())
+        named = k in ("F", "P") or (k == "S" and len(code) >= 5
+                                    and slot_number(code[3:5]) is not None)
     return int(xx) if named else None
 
 
@@ -84,16 +83,18 @@ def decode_assignment(code: str, *, button: bool) -> str:
     if code in ("", "-"):
         return "unassigned"
     k, rest = code[0], code[1:]
-    n = _int(rest[:2])
+    n = slot_number(rest[:2])
     if k in ("F", "P") and not button and n is not None:
         return f"{'Fader' if k == 'F' else 'Pan'} {strip_name(n)}"
-    if k == "S" and not button and n is not None and _int(rest[2:4]) is not None:
+    if k == "S" and not button and n is not None and slot_number(rest[2:4]) is not None:
         return f"Send {strip_name(n)} -> bus {int(rest[2:4]) + 1}"
-    if k == "X" and rest[:1].isdigit() and _int(rest[1:3]) is not None:
+    if k == "X" and slot_number(rest[:1]) is not None and slot_number(rest[1:3]) is not None:
         return f"FX{int(rest[0]) + 1} param {int(rest[1:3]) + 1}"
-    if k == "M" and len(rest) >= 6 and rest[0] in _MIDI:
-        return f"MIDI {_MIDI[rest[0]]} ch {int(rest[1:3])} value {int(rest[3:6])}"
-    if k == "R" and _int(rest[:3]) is not None:
+    if (k == "M" and len(rest) >= 6 and rest[0] in _MIDI
+            and (ch := slot_number(rest[1:3])) is not None
+            and (value := slot_number(rest[3:6])) is not None):
+        return f"MIDI {_MIDI[rest[0]]} ch {ch} value {value}"
+    if k == "R" and slot_number(rest[:3]) is not None:
         table = _REMOTE if button else _ENCODER_REMOTE
         return f"Remote {table.get(int(rest[:3]), rest[:3])}"
     if k == "D" and rest[:1] in _SELECTED:
@@ -103,7 +104,7 @@ def decode_assignment(code: str, *, button: bool) -> str:
     if button:
         if k == "U" and n is not None and n in _SD:
             return f"SD recorder {_SD[n]}"
-        if k == "L" and _int(rest[:3]) is not None:
+        if k == "L" and slot_number(rest[:3]) is not None:
             v = int(rest[:3])
             return f"X-Live session {v}" if v < 100 else f"X-Live marker {v - 100}"
         if k == "A" and rest[:1] in ("0", "1"):
@@ -119,7 +120,7 @@ def decode_assignment(code: str, *, button: bool) -> str:
             return f"Insert {strip_name(n)}"
         if k == "S" and rest[:1] == "9" and rest[1:3] in _SHOW["9"]:
             return f"Show {_SHOW['9'][rest[1:3]]}"
-        if k == "S" and rest[:1] in _S_KIND and _int(rest[1:3]) is not None:
+        if k == "S" and rest[:1] in _S_KIND and slot_number(rest[1:3]) is not None:
             return f"Recall {_S_KIND[rest[0]]} {int(rest[1:3])}"
         if k == "T" and rest[:1] in _USB:
             return f"USB {_USB[rest[0]]}"

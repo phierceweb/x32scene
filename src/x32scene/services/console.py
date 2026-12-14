@@ -6,7 +6,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 
-from ..model import Scene
+from ..model import Scene, slot_number
 from ..tables import OUTPUT_BANKS, line_fields
 from .userctrl import decode_layer
 
@@ -71,7 +71,8 @@ def talkback(scene: Scene) -> Section:
 def oscillator(scene: Scene) -> Section:
     o = _fields(scene, "/config/osc")
     dest = o.get("dest", "")
-    where = OSC_DESTS[int(dest)] if dest.isdigit() and int(dest) < len(OSC_DESTS) else dest
+    n = slot_number(dest)
+    where = OSC_DESTS[n] if n is not None and n < len(OSC_DESTS) else dest
     return Section("Oscillator", [
         ("type", o.get("type", "?")), ("level", o.get("level", "?")),
         ("frequency", f"F1 {o.get('f1', '?')} / F2 {o.get('f2', '?')} (using "

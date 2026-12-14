@@ -19,7 +19,7 @@ from .services.history import history
 from .services.show import Show
 from .services.snippets import Snippet
 from .services.stagebox import InputMove
-from .model import Scene
+from .model import Scene, field_float
 from .tables import SEND_STRIPS, decode_source
 from .tables_fx import decode_fx
 
@@ -121,7 +121,7 @@ def iem_rows(scene: Scene, bus: int) -> list[tuple[float, str, str, list[str]]]:
         on, level = ln.args[0], ln.args[1]
         if on == "OFF" or level == "-oo":
             continue
-        rows.append((float(level), strip, _strip_label(scene, strip), ln.args))
+        rows.append((field_float(ln, 2), strip, _strip_label(scene, strip), ln.args))
     rows.sort(key=lambda r: -r[0])
     return rows
 

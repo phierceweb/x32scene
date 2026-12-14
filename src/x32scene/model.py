@@ -9,6 +9,7 @@ truth for an untouched line.
 
 from __future__ import annotations
 
+import math
 import re
 from dataclasses import dataclass
 from itertools import pairwise
@@ -43,6 +44,9 @@ HEADER_WIDTH = 127
 CR_ENDINGS = "CR line endings found — X32 files are LF-only; convert CRLF to LF before editing"
 HEADER_RE = re.compile(r"^#\d+\.\d+#$")  # older firmware writes #2.7#, #3.1#
 TOKEN_RE = re.compile(r'"[^"]*"?|[^ ]+')   # an unclosed quote runs to the end of the line
+_NUMBER_RE = re.compile(r"[+-]?[0-9]+(\.[0-9]+)?")
+# a /grp field: '%' then one bit per group, the rightmost bit group 1
+GROUP_MASK = re.compile(r"%[01]+")
 
 
 def _spans(s: str) -> list[tuple[int, int]]:
@@ -144,6 +148,47 @@ def put_level(fields: list[str], i: int, tok: str) -> None:
     characters after one space (``  -oo``, `` -7.9``, ``-12.0``)."""
     check_token(tok)
     fields[i] = " " + tok.rjust(5)
+
+
+def slot_number(tok: str) -> int | None:
+    """The number a slot token holds as the console writes one, ASCII digits with no sign;
+    None for any other token."""
+    try:
+        return int(tok) if tok.isascii() and tok.isdigit() else None
+    except ValueError:   # more digits than int() converts
+        return None
+
+
+def _field(line: Line, field: int) -> str:
+    if not 1 <= field <= len(line.args):
+        raise ValueError(f"{line.path} has no field {field}")
+    return line.args[field - 1]
+
+
+def _not_a_number(line: Line, field: int, tok: str) -> ValueError:
+    return ValueError(f"{line.path} field {field} holds {tok!r}, not a number")
+
+
+def field_int(line: Line, field: int, *, signed: bool = False) -> int:
+    """Field ``field`` (1-based) as the console writes a whole number: ASCII digits, after one
+    leading minus when ``signed``. ValueError naming the line, the field and the token for
+    any other token, or when the line has no such field."""
+    tok = _field(line, field)
+    negative = signed and tok.startswith("-")
+    n = slot_number(tok[1:] if negative else tok)
+    if n is None:
+        raise _not_a_number(line, field, tok)
+    return -n if negative else n
+
+
+def field_float(line: Line, field: int) -> float:
+    """Field ``field`` (1-based) as the console writes a finite number (``-7.9``, ``+22.5``,
+    ``10``); ``-oo`` and every other token raise ValueError as :func:`field_int` does."""
+    tok = _field(line, field)
+    value = float(tok) if _NUMBER_RE.fullmatch(tok) else math.nan
+    if not math.isfinite(value):
+        raise _not_a_number(line, field, tok)
+    return value
 
 
 class Scene:

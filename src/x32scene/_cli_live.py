@@ -8,7 +8,7 @@ from . import _json
 from . import _views
 from . import _views_desk as _vdesk
 from ._cli_files import load_checked, refuse_overwrite
-from ._cli_snippet import snippet_name
+from ._cli_snippet import snippet_name, warn_name
 from .services import buslink as _buslink
 from .services import osc as _osc
 from .services import osc_pull as _pull
@@ -22,6 +22,8 @@ def run_watch(args) -> int:
         refuse_overwrite(args.snippet, args.reference, force=args.force, flag="--snippet")
         name = snippet_name(args.snippet)
     ref = load_checked(args.reference)
+    if args.snippet is not None:
+        warn_name(name)
     port = _osc.X32_PORT
     with _osc.UdpTransport(args.ip, port) as link:
         sub = _watch.subscribe(link)

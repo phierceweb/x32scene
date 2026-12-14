@@ -134,10 +134,10 @@ class CommandTest(unittest.TestCase):
         forms = {
             "inputs": ([], True, False), "report": ([], True, True), "ports": ([], False, True),
             "ports --console": (["--console", "X32RACK"], False, True),
-            "record-map": ([], True, True), "preflight": (["--config", EXAMPLE_CONFIG], True, True),
+            "record-map": ([], True, True),
             "regenerate": (["--regenerate", json_out, "--force"], False, False),
             "regenerate --console": (["--regenerate", json_out, "--force", "--console", "X32RACK"],
-                                     False, True),
+                                     False, False),
             "set-input": (["5", "local 7", "-o", self.out, "--force"], True, False),
             "move-inputs": (["1:30", "--to", "A", "-o", self.out, "--force"], True, False),
             "set-record": (["20", "local 5", "-o", self.out, "--force"], False, True),
@@ -217,27 +217,24 @@ class CommandTest(unittest.TestCase):
                 rc, out, err = run("preflight", scene, "--config", config)
                 self.assertEqual((rc, err), (1, ""))
                 self.assertEqual(out.split("\n")[:2],
-                                 ["  FAIL  userrout in    carries a non-numeric slot",
+                                 [f"  FAIL  userrout in    /config/userrout/in slot 5 holds {tok!r}, "
+                                  "not a number",
                                   f"  FAIL  userrout in    slot 5 holds {tok!r}, not a number"])
 
-    def test_regenerate_with_a_console_names_a_bad_slot_with_no_aes50_routing(self):
+    def test_regenerate_with_a_console_writes_no_reachability_it_cannot_read(self):
         lines = [ln for ln in with_field("/config/userrout/out", 30, "x").split("\n")
                  if ln.split(" ", 1)[0] not in ("/config/routing/AES50A", "/config/routing/AES50B")]
         rc, _, err = run("preflight", self.scene("\n".join(lines)), "--regenerate",
                          self.out + ".json", "--console", "X32RACK")
-        self.assertEqual((rc, err), (1, "x32scene: /config/userrout/out slot 30 holds 'x', not a "
-                                        "number\n"))
+        self.assertEqual((rc, err), (0, ""))
+        with open(self.out + ".json", encoding="utf-8") as f:
+            self.assertIs(json.load(f)["monitor"]["require_reachable"], False)
 
     def test_preflight_names_the_slot_it_stops_on(self):
-        cases = [(with_field("/config/userrout/in", 5, tok),
-                  f"/config/userrout/in slot 5 holds {tok!r}, not a number") for tok in NOT_NUMBERS]
-        cases += [(with_field("/config/userrout/out", 48, "+5"),
-                   "/config/userrout/out slot 48 holds '+5', not a number"),
-                  (with_tail("/ch/05/config", "-1"), "/ch/05/config ends in '-1', not a source slot")]
-        for text, said in cases:
-            with self.subTest(said=said):
-                rc, out, err = run("preflight", self.scene(text), "--config", EXAMPLE_CONFIG)
-                self.assertEqual((rc, out, err), (1, "", f"x32scene: {said}\n"))
+        rc, out, err = run("preflight", self.scene(with_tail("/ch/05/config", "-1")),
+                           "--config", EXAMPLE_CONFIG)
+        self.assertEqual((rc, out, err),
+                         (1, "", "x32scene: /ch/05/config ends in '-1', not a source slot\n"))
 
     def test_move_inputs_counts_no_strip_whose_slot_is_no_number(self):
         rc, _, err = run("move-inputs", EXAMPLE, "1:30", "--to", "A", "-o", self.out)

@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import re
 
-from ..model import Line, Scene, check_token, put_field, put_level
+from ..model import Line, Scene, check_token, put_field, put_level, slot_number
 from ..tables import send_line_fields
 from .channelfx import pair_linked
 from .iem import bus_link_group
@@ -68,7 +68,7 @@ def extract_preset(scene: Scene, ch: int, scopes: list[str] | None = None, *,
 
 def _send_bus(bare: str) -> int | None:
     tail = bare[len("/mix/"):] if bare.startswith("/mix/") else ""
-    return int(tail) if tail.isdigit() else None
+    return slot_number(tail)
 
 
 def mirrored_sends(scene: Scene, ch: int, chn_text: str,

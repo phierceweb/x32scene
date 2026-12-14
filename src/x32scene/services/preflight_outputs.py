@@ -7,7 +7,7 @@ the raw tokens against the config, never a decoded label.
 
 from __future__ import annotations
 
-from ..model import Scene
+from ..model import Scene, slot_number
 from ..tables import OUTPUT_BANKS, bus_to_tap, decode_tap
 from .preflight_config import (Finding, fail_unknown, mapping, numbered_items, spec,
                                want_bool, want_index, want_str)
@@ -62,8 +62,7 @@ def _check_entry(scene: Scene, bank: str, n: int, exp: dict, out: list[Finding])
     elif src is not None:
         want, label = src, str(src)
     if want is not None:
-        if ln.args[0].isdigit():
-            got = int(ln.args[0])
+        if (got := slot_number(ln.args[0])) is not None:
             if got != want:
                 out.append(Finding("FAIL", area,
                                    f"src {_src_label(got)} != expected {label}", path))

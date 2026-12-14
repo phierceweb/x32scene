@@ -3,6 +3,69 @@
 All notable changes to this project are documented here.
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versioning: [SemVer](https://semver.org/).
 
+## [0.14.0] — 2026-12-14
+
+### Changed
+- A snippet name longer than 16 characters gets a warning on stderr, since X32-Edit lists
+  the first 16: `--name` or the output file's stem in `snippet`, and the file's stem in
+  `band-setup --snippet`, once the snippet is written; the file's stem in `watch --snippet`
+  once the reference scene loads, before the watch starts, whether or not the watch writes
+  the snippet. The refusal of a name lists all three characters it cannot hold. Library:
+  `snippets.name_warning`, `tables.SNIPPET_NAME_SHOWN`.
+- An FX parameter with a fixed set of values takes only one of its tokens as the desk
+  writes it, from `set-fx --set` or `snippet --edit "set-fx …"`, each after trimming
+  whitespace around the value, or from a plan's `fx` `params`. Anything else, a number
+  included (`on`, `2.0` for `2`, `12000` for `12k`), stops the command with nothing
+  written, naming the set: `set-fx` and `snippet` exit 1, `band-setup` exits 2. An effect
+  preset's `par` line, from `apply-fx` or a plan's `fx` `preset`, is loaded as it is.
+  Library: `tables_fx.FX_ENUM_VALUES`; `fx.set_fx_params`
+  and `fx.set_fx_param` raise `ValueError`.
+- `preflight` reports a user-patch line holding a slot that is no number as a `FAIL` naming
+  the first such slot, and runs every other check, where it reported `carries a non-numeric
+  slot` or only the line's slot count, or stopped with the slot's message. A slot pinned
+  under `routing.userrout` that holds no number fails its pin as well. While the user-in
+  line holds one, a channel fed through a `UIN` block reports `cannot be checked:` with the
+  same words in place of its `source`, `gain` and `phantom` checks; while the user-out line
+  holds one, `record` and `monitor.require_reachable` do. `preflight --regenerate
+  --console` writes `require_reachable` as `false`, and no `record`, for a scene whose
+  user-out line holds one, where it stopped. Library: `routing.unreadable_slot`.
+- Library: `model.field_int` and `model.field_float` read one field of a line as the
+  console writes a number and raise `ValueError` naming the line, the field and the token;
+  `slot_number` lives in `model`, and `routing` still exports it; `routing.block_start` is
+  the number the ASCII digits before a routing token's first `-` spell (`UOUT9-16` → 9,
+  `P161-8` → 161), and None when there are none or too many for Python to convert.
+
+### Fixed
+- A digit outside ASCII (`²`, `٣`, `３`) is read as a letter, as `x` is, in a scene's
+  routing token, user-control code, or output, key, oscillator or FX source, a show's cue
+  or a preset's header slot; in a strip typed where a name or path also fits, a source, or
+  a `CH:IN` or `FROM:TO` move typed as an argument, or a `show-build` cue; and in a plan's
+  `source` or EQ band key. Where one stopped a command with Python's `invalid literal for
+  int()` or a usage error naming an internal function (`invalid _strip_arg value`), or was
+  read as `3`, the command now does what it does for `x`. Two readers are the exception
+  and still take `٣` and `３` as `3`: an output's present source when `set-output` or a
+  plan's `output_patch` changes the output without naming a source, which stops with
+  Python's `invalid literal for int()` on `²` as on `x`; and an FX source such as `MIX٣`
+  in `iem-matrix` and the monitor mixes of `report`. A number typed where only a number
+  fits is read as before, so `iem`'s BUS, `set-fx`'s SLOT and `swap-strips`'s channels
+  still take `３` as `3`.
+- `iem`, reading the level of a send that is not `OFF`, and `preflight`, reading the
+  head-amp gain of a channel whose config declares `gain`, take only ASCII digits with an
+  optional sign and an optional point followed by more digits (`-7.9`, `+22.5`, `10`); a
+  send at `-oo` is left out as before. Anything else stops the command naming the line, the
+  field and the token (`/ch/01/mix/01 field 2 holds 'inf', not a number`), where a word
+  stopped with Python's `could not convert string to float` and `nan`, `inf`, `1e3`, `.5`
+  or `٣` was read as a number. `preflight --regenerate` leaves out a head-amp gain
+  `preflight` cannot read, where it wrote `٣` as `3.0`.
+- `band-setup` refuses a template `/grp` mask that is not `%` and `0`/`1` digits, or is
+  shorter than the DCA its plan sets, exit 2 with nothing written, naming the line; `%0102`
+  was written as `%0112`.
+- `apply-fx` refuses an effect preset whose `type` line names no type, exit 1.
+- A `snippet` of a scene whose `/dca/N` line is short of its fields carries the fields it
+  has, where it stopped.
+- A combinator ratio of `1.1`–`3.5` from `set-fx`, `snippet --edit` or a plan is written as
+  typed, where it was rounded to a whole number (`2.5` became `2`).
+
 ## [0.13.0] — 2026-12-04
 
 ### Added
@@ -659,6 +722,7 @@ First release.
 - `docs/capabilities.md`, `format.md`, `console-behavior.md` (including how a file reaches
   the desk and what the desk snaps or rejects), `routing.md`, `stage-sidecar.md`.
 
+[0.14.0]: https://github.com/phierceweb/x32scene/compare/v0.13.0...v0.14.0
 [0.13.0]: https://github.com/phierceweb/x32scene/compare/v0.12.0...v0.13.0
 [0.12.0]: https://github.com/phierceweb/x32scene/compare/v0.11.0...v0.12.0
 [0.11.0]: https://github.com/phierceweb/x32scene/compare/v0.10.0...v0.11.0

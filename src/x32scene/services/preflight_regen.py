@@ -7,10 +7,9 @@ from __future__ import annotations
 
 import json
 import os
-import re
 from datetime import date
 
-from ..model import Scene
+from ..model import Scene, field_float
 from ..tables import (LINK_LINES, LINK_WIDTHS, LINKCFG, MUTE_GROUPS, OUTPUT_BANKS,
                       ROUTING_BLOCKS, USERROUT_SLOTS, tap_to_bus)
 from . import preflight_links, preflight_monitor
@@ -20,7 +19,7 @@ from .preflight import _ALL_SECTIONS, _SECTIONS, GAIN_TOLERANCE_DB, _in_main
 from .preflight_outputs import _SRC_MAX, out_path
 from .preflight_regen_sends import sends
 from .routing import (_unreached, channel_headamp_index, record_map, resolve_in_slot,
-                      routing_blocks, slot_number, uin_in_index)
+                      routing_blocks, slot_number, uin_in_index, unreadable_slot)
 from .routing_out import output_sources
 
 __all__ = ["dumps", "regenerate"]
@@ -31,7 +30,6 @@ _NOT_INVERTED_KEYS = {
     # no scene line records the console model: written only when one is named
     "monitor": frozenset({"physical_outputs", "require_reachable"}),
 }
-_GAIN = re.compile(r"[+-]?\d+(\.\d+)?")
 _SWITCH = ("ON", "OFF")
 
 
@@ -44,12 +42,6 @@ def _holds(module, scene: Scene, section: str, body: dict) -> bool:
     return trial == base
 
 
-def _numeric(scene: Scene, path: str) -> bool:
-    """routing.userrout reads every slot as an int, so one bad token breaks every lookup."""
-    ln = scene.get(path)
-    return ln is None or all(slot_number(tok) is not None for tok in ln.args)
-
-
 def _resolvable(scene: Scene, slot: int) -> bool:
     """Is every routing line the input slot resolves through present and readable? A slot
     its routing line does not reach has no source to write."""
@@ -58,7 +50,7 @@ def _resolvable(scene: Scene, slot: int) -> bool:
     idx = uin_in_index(scene, slot)
     uin = scene.get("/config/userrout/in")
     return idx is None or (uin is not None and idx < len(uin.args)
-                           and _numeric(scene, "/config/userrout/in"))
+                           and unreadable_slot(scene, "in") is None)
 
 
 def _numbered(section: str) -> range:
@@ -89,15 +81,17 @@ def _headamp(scene: Scene, ch: int, entry: dict) -> None:
     ha = scene.get(f"/headamp/{idx:03d}") if idx is not None else None
     if ha is None or len(ha.args) < 2:
         return
-    if _GAIN.fullmatch(ha.args[0]):
-        entry["gain"] = float(ha.args[0])
+    try:
+        entry["gain"] = field_float(ha, 1)
+    except ValueError:
+        pass   # a gain preflight cannot read is left out, as the docs promise
     if ha.args[1] in _SWITCH:
         entry["phantom"] = ha.args[1] == "ON"
 
 
 def _record(scene: Scene) -> dict:
     # record_map assumes the factory card blocks when /config/routing/CARD is absent
-    if scene.get("/config/routing/CARD") is None or not _numeric(scene, "/config/userrout/out"):
+    if scene.get("/config/routing/CARD") is None or unreadable_slot(scene, "out") is not None:
         return {}
     tracks = _numbered("record")
     # "?" is record_map's word for a slot past the end of a short user-out line
@@ -119,9 +113,9 @@ def _outputs(scene: Scene) -> dict:
                 continue
             entry: dict = {"pos": ln.args[1]}
             tok = ln.args[0]
-            if tok.isdigit() and int(tok) <= _SRC_MAX:
-                bus = tap_to_bus(int(tok))
-                entry.update({"bus": bus} if bus else {"src": int(tok)})
+            if (src := slot_number(tok)) is not None and src <= _SRC_MAX:
+                bus = tap_to_bus(src)
+                entry.update({"bus": bus} if bus else {"src": src})
             if fields == 3 and ln.args[2] in _SWITCH:
                 entry["invert"] = ln.args[2] == "ON"
             entries[str(n)] = entry
@@ -240,7 +234,8 @@ def _pruned(v: object) -> object:
 
 def _order(k: str) -> tuple:
     """Comments first, then numbered keys by number, then names."""
-    return (not k.startswith("_"), not k.isdigit(), int(k) if k.isdigit() else 0, k)
+    n = slot_number(k)
+    return (not k.startswith("_"), n is None, n or 0, k)
 
 
 def _sorted(v: object) -> object:

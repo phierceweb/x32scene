@@ -8,6 +8,7 @@ import dataclasses
 import io
 import os
 import shlex
+import sys
 
 from pw_foundation.exceptions import InvalidInputError
 
@@ -73,6 +74,12 @@ def snippet_name(out: str, name: str | None = None) -> str:
     return name
 
 
+def warn_name(name: str) -> None:
+    """Warn on stderr when X32-Edit would list ``name`` cut short."""
+    if (warning := _snippets.name_warning(name)) is not None:
+        print(f"x32scene: warning: {warning}", file=sys.stderr)
+
+
 def _typed_filter(args, name: str) -> _snippets.SnippetHeader:
     """The header --filter and --strips spell."""
     header = _filter.header_from_names(name, args.filter, args.strips)
@@ -110,6 +117,7 @@ def _run_filtered(args, name: str) -> int:
     if len(snip.scene.lines) == 1:
         raise InvalidInputError(f"the filter selects no line of {args.scenes[0]}")
     snip.scene.save(args.out)
+    warn_name(name)
     _views.cmd_snippet(snip, args.out)
     return 0
 
@@ -150,6 +158,7 @@ def run_snippet(args) -> int:
     if len(snip.scene.lines) == 1:
         raise InvalidInputError("no changes to write")
     snip.scene.save(args.out)
+    warn_name(name)
     for row in rows:
         print(row)
     _views.cmd_snippet(snip, args.out)

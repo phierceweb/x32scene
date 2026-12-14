@@ -4,7 +4,7 @@ Presentation only — every fact comes from a service or a domain table."""
 from __future__ import annotations
 
 from ._views_ports import bus_names, ports_rows
-from .model import Scene
+from .model import Scene, slot_number
 from .services import fx as _fx
 from .services.console import console_sections
 from .services import groups as _groups
@@ -91,8 +91,8 @@ def _buses(scene: Scene) -> None:
             tline = scene.get(f"/fx/{slot}")
             code = tline.args[0] if tline and tline.args else "?"
             for tok in ln.args:
-                if tok.startswith("MIX") and tok[3:].isdigit():
-                    fed[int(tok[3:])] = f"FX {slot} send ({decode_fx(code)})"
+                if tok.startswith("MIX") and (bus := slot_number(tok[3:])) is not None:
+                    fed[bus] = f"FX {slot} send ({decode_fx(code)})"
     rows = []
     for n in range(1, 17):
         partner = pair_linked(scene, f"/bus/{n:02d}")

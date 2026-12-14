@@ -1,5 +1,5 @@
-"""FX decoding tables: effect short-codes, each type's parameter names, which of them are
-enums, and the desk's defaults, and the graphic-EQ band labels. Source: Maillot,
+"""FX decoding tables: effect short-codes, each type's parameter names, the tokens of those
+that are enums, the desk's defaults, and the graphic-EQ band labels. Source: Maillot,
 Unofficial X32/M32 OSC Remote Protocol v4.06, checked against a console.
 """
 
@@ -169,33 +169,43 @@ FX_PARAMS = {
 }
 
 
-def _sides(*names: str) -> tuple[str, ...]:
-    return tuple(f"{n} {side}" for side in "AB" for n in names)
+def _dual(values: dict[str, tuple[str, ...]]) -> dict[str, tuple[str, ...]]:
+    return {f"{n} {side}": v for side in "AB" for n, v in values.items()}
 
 
-# the parameters the protocol lists as enums, some of whose tokens look like numbers
-# (DLY's Factor 1, PQ5's Mid Freq 1k5); every other FX_PARAMS parameter is a number
-_CMB_ENUMS = ("Active", "Band Solo", "Autorelease", "SBC On", "Xover Slope", "Ratio",
-              *(f"Band {n} Lock" for n in range(1, 6)), "Meter Mode")
-_P1A_ENUMS = ("Active", "Lo Freq", "Hi Freq", "Att Freq", "Transformer")
-_PQ5_ENUMS = ("Active", "Lo Freq", "Mid Freq", "Hi Freq", "Transformer")
-FX_ENUM_PARAMS = {
-    "3TAP": ("Factor A", "Factor B", "Cross Feed", "Mono", "Dry"),
-    "4TAP": ("Factor A", "Factor B", "Factor C", "Cross Feed", "Mono", "Dry"),
-    "AMP": ("Cabinet",), "AMP2": _sides("Cabinet"), "CMB": _CMB_ENUMS, "CMB2": _sides(*_CMB_ENUMS),
-    "D/CR": ("Pattern",), "D/FL": ("Pattern",), "D/RV": ("Pattern",),
-    "DES": ("Voice", "Mode"), "DES2": _sides("Voice"),
-    "DIMC": ("Active", "Mode", "Dry", "Mode 1", "Mode 2", "Mode 3", "Mode 4"),
-    "DLY": ("Mode", "Factor L", "Factor R"), "EDI": ("Active", "Stereo Input", "Stereo Output"),
-    "ENH": ("Solo",), "ENH2": _sides("Solo"), "EXC": ("Solo",), "EXC2": _sides("Solo"),
-    "FAC": ("Active",), "FAC1M": ("Active",), "FAC2": _sides("Active"),
-    "FILT": ("Mode", "Wave", "4 Pole", "Side Chain"), "LEC": ("Active", "Mode"),
-    "LEC2": _sides("Active", "Mode"), "LIM": ("Stereo Link", "Auto Gain"),
-    "MODD": ("Delay", "Setup", "Type"), "P1A": _P1A_ENUMS, "P1A2": _sides(*_P1A_ENUMS),
-    "PQ5": _PQ5_ENUMS, "PQ5S": _sides(*_PQ5_ENUMS), "ROTA": ("Stop", "Slow"),
-    "SON": _sides("Active"), "SUB": _sides("Active", "Range"), "ULC": ("Active", "Ratio"),
-    "ULC2": _sides("Active", "Ratio"), "VREV": ("Vintage", "Position"), "VRM": ("Freeze",),
+# each enum parameter's tokens as the desk writes them, in protocol order; some look like
+# numbers (DLY's Factor 1, PQ5's Mid Freq 1k5). Every other FX_PARAMS parameter is a number.
+_OO, _FACTOR = ("OFF", "ON"), ("1/4", "3/8", "1/2", "2/3", "1", "4/3", "3/2", "2", "3")
+_PATTERN = ("1/4", "1/3", "3/8", "1/2", "2/3", "3/4", "1", "1/4X", "1/3X", "3/8X", "1/2X", "2/3X", "3/4X", "1X")
+_CMB = {"Active": _OO, "Band Solo": ("OFF", "Bd1", "Bd2", "Bd3", "Bd4", "Bd5"), "Autorelease": _OO,
+        "SBC On": _OO, "Xover Slope": ("12", "48"), "Ratio": ("1.1", "1.2", "1.3", "1.5", "1.7", "2", "2.5", "3", "3.5", "4", "5", "7", "10", "LIM"),
+        **{f"Band {n} Lock": ("0", "1") for n in range(1, 6)}, "Meter Mode": ("GR", "PEAK", "SBC")}
+_P1A = {"Active": _OO, "Lo Freq": ("20", "30", "60", "100"),
+        "Hi Freq": ("3k", "4k", "5k", "8k", "10k", "12k", "16k"), "Att Freq": ("5k", "10k", "20k"), "Transformer": _OO}
+_PQ5 = {"Active": _OO, "Lo Freq": ("200", "300", "500", "700", "1000"),
+        "Mid Freq": ("200", "300", "500", "700", "1k", "1k5", "2k", "3k", "4k", "5k", "7k"),
+        "Hi Freq": ("1k5", "2k", "3k", "4k", "5k"), "Transformer": _OO}
+_LEC, _ULC = {"Active": _OO, "Mode": ("COMP", "LIM")}, {"Active": _OO, "Ratio": ("4", "8", "12", "20", "ALL")}
+FX_ENUM_VALUES = {
+    "3TAP": {"Factor A": _FACTOR, "Factor B": _FACTOR, "Cross Feed": _OO, "Mono": _OO, "Dry": _OO},
+    "4TAP": {"Factor A": _FACTOR, "Factor B": _FACTOR, "Factor C": _FACTOR, "Cross Feed": _OO, "Mono": _OO, "Dry": _OO},
+    "AMP": {"Cabinet": _OO}, "AMP2": _dual({"Cabinet": _OO}), "CMB": _CMB, "CMB2": _dual(_CMB),
+    "D/CR": {"Pattern": _PATTERN}, "D/FL": {"Pattern": _PATTERN}, "D/RV": {"Pattern": _PATTERN},
+    "DES": {"Voice": ("FEM", "MALE"), "Mode": ("ST", "MS")}, "DES2": _dual({"Voice": ("FEM", "MALE")}),
+    "DIMC": {"Active": _OO, "Mode": ("M", "ST"), "Dry": _OO, **{f"Mode {n}": _OO for n in range(1, 5)}},
+    "DLY": {"Mode": ("ST", "X", "M"), "Factor L": _FACTOR, "Factor R": _FACTOR},
+    "EDI": {"Active": _OO, "Stereo Input": ("ST", "M/S"), "Stereo Output": ("ST", "M/S")},
+    "ENH": {"Solo": _OO}, "ENH2": _dual({"Solo": _OO}), "EXC": {"Solo": _OO}, "EXC2": _dual({"Solo": _OO}),
+    "FAC": {"Active": _OO}, "FAC1M": {"Active": _OO}, "FAC2": _dual({"Active": _OO}),
+    "FILT": {"Mode": ("LP", "HP", "BP", "NO"), "Wave": ("TRI", "SIN", "SAW", "SAW-", "RMP", "SQU", "RND"), "4 Pole": ("2POL", "4POL"), "Side Chain": _OO},
+    "LEC": _LEC, "LEC2": _dual(_LEC), "LIM": {"Stereo Link": _OO, "Auto Gain": _OO},
+    "MODD": {"Delay": ("1", "1/2", "2/3", "3/2"), "Setup": ("PAR", "SER"), "Type": ("AMB", "CLUB", "HALL")},
+    "P1A": _P1A, "P1A2": _dual(_P1A), "PQ5": _PQ5, "PQ5S": _dual(_PQ5),
+    "ROTA": {"Stop": ("RUN", "STOP"), "Slow": ("SLOW", "FAST")}, "SON": _dual({"Active": _OO}),
+    "SUB": _dual({"Active": _OO, "Range": ("LO", "MID", "HI")}), "ULC": _ULC, "ULC2": _dual(_ULC),
+    "VREV": {"Vintage": _OO, "Position": ("FRONT", "REAR")}, "VRM": {"Freeze": _OO},
 }
+FX_ENUM_PARAMS = {code: tuple(values) for code, values in FX_ENUM_VALUES.items()}
 
 # /fx/[1-4]/type and /fx/[5-8]/type enumeration order (an int over OSC), and the
 # display-type int an effect preset header carries (protocol appendix)
@@ -249,18 +259,10 @@ FX_DEFAULTS = {
     "D/CR": "201 1 9k7 30.0 40 +60 1.07 20 15.1 100 100 100",
     "D/FL": "185 1 9k7 38.0 30 +50 0.56 80 4.2 180 80 100",
     "MODD": "300 1 30.0 97 9k5 20 1.08 SER CLUB 5.0 5k6 +0 100",
-    "GEQ2": "0.0 0.0 0.0 0.0 0.0 0.0 0.0 0.0 0.0 0.0 0.0 0.0 0.0 0.0 0.0 0.0 0.0 0.0 0.0 0.0 "
-            "0.0 0.0 0.0 0.0 0.0 0.0 0.0 0.0 0.0 0.0 0.0 0.0 0.0 0.0 0.0 0.0 0.0 0.0 0.0 0.0 "
-            "0.0 0.0 0.0 0.0 0.0 0.0 0.0 0.0 0.0 0.0 0.0 0.0 0.0 0.0 0.0 0.0 0.0 0.0 0.0 0.0 "
-            "0.0 0.0 0.0 0.0",
-    "GEQ": "0.0 0.0 0.0 0.0 0.0 0.0 0.0 0.0 0.0 0.0 0.0 0.0 0.0 0.0 0.0 0.0 0.0 0.0 0.0 0.0 "
-            "0.0 0.0 0.0 0.0 0.0 0.0 0.0 0.0 0.0 0.0 0.0 0.0",
-    "TEQ2": "0.0 0.0 0.0 0.0 0.0 0.0 0.0 0.0 0.0 0.0 0.0 0.0 0.0 0.0 0.0 0.0 0.0 0.0 0.0 0.0 "
-            "0.0 0.0 0.0 0.0 0.0 0.0 0.0 0.0 0.0 0.0 0.0 0.0 0.0 0.0 0.0 0.0 0.0 0.0 0.0 0.0 "
-            "0.0 0.0 0.0 0.0 0.0 0.0 0.0 0.0 0.0 0.0 0.0 0.0 0.0 0.0 0.0 0.0 0.0 0.0 0.0 0.0 "
-            "0.0 0.0 0.0 0.0",
-    "TEQ": "0.0 0.0 0.0 0.0 0.0 0.0 0.0 0.0 0.0 0.0 0.0 0.0 0.0 0.0 0.0 0.0 0.0 0.0 0.0 0.0 "
-            "0.0 0.0 0.0 0.0 0.0 0.0 0.0 0.0 0.0 0.0 0.0 0.0",
+    "GEQ2": " ".join(["0.0"] * 64),
+    "GEQ": " ".join(["0.0"] * 32),
+    "TEQ2": " ".join(["0.0"] * 64),
+    "TEQ": " ".join(["0.0"] * 32),
     "DES2": "0.0 0.0 0.0 0.0 FEM FEM",
     "DES": "0.0 0.0 0.0 0.0 FEM ST",
     "P1A": "ON 0.0 0.0 20 0.0 0.6 0.0 12k 0.0 20k ON",

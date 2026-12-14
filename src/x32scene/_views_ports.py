@@ -4,7 +4,7 @@ edit reaches. Presentation only."""
 
 from __future__ import annotations
 
-from .model import Scene
+from .model import Scene, slot_number
 from .services import routing_out as _rout
 from .services.buses import bus_names
 from .services.buslink import BusLinkEdit
@@ -34,7 +34,7 @@ def ports_rows(scene: Scene, bank: str = "main", stage: dict | None = None,
             ln = scene.get(f"/outputs/{b}/{n:02d}")
             if ln is None or not ln.args:
                 continue
-            src = int(ln.args[0]) if ln.args[0].isdigit() else None
+            src = slot_number(ln.args[0])
             bus = tap_to_bus(src) if src is not None else None
             label = decode_tap(src) if src is not None else ln.args[0]
             if bus is not None and bus in names:

@@ -12,7 +12,7 @@ import struct
 import time
 from dataclasses import dataclass
 
-from ..model import Scene
+from ..model import Scene, slot_number
 from .osc import X32_PORT, OscError, decode_message, desk_address, encode_message
 
 # meter id -> the slots its blob carries, in order (protocol document, Meter requests)
@@ -113,7 +113,7 @@ def slot_names(scene: Scene | None, slot: str) -> str:
         return ""
     fam, _, num = slot.partition(" ")
     path = {"ch": "/ch", "in": "/ch", "bus": "/bus", "matrix": "/mtx", "aux": "/auxin"}.get(fam)
-    if path is None or not num.isdigit():
+    if path is None or (n := slot_number(num)) is None:
         return ""
-    cfg = scene.get(f"{path}/{int(num):02d}/config")
+    cfg = scene.get(f"{path}/{n:02d}/config")
     return cfg.args[0].strip('"') if cfg and cfg.args else ""

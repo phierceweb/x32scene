@@ -11,7 +11,8 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass, field
 
-from ..model import HEADER_RE, HEADER_WIDTH, Line, Scene
+from ..model import HEADER_RE, HEADER_WIDTH, Line, Scene, slot_number
+from ..tables import SNIPPET_NAME_SHOWN
 from .diff import diff
 
 EVENTTYP_BITS = ("Preamp HA", "Config", "EQ", "Gate & Comp", "Insert", "Groups", "Fader, Pan",
@@ -45,7 +46,16 @@ def check_name(name: str) -> None:
     """ValueError for a name a snippet header cannot carry: one holding a double quote, a line
     feed or a carriage return."""
     if '"' in name or "\n" in name or "\r" in name:
-        raise ValueError(f"a snippet name cannot hold a double quote or a line break: {name!r}")
+        raise ValueError("a snippet name cannot hold a double quote, a line feed or a carriage "
+                         f"return: {name!r}")
+
+
+def name_warning(name: str) -> str | None:
+    """What a person should know about a name the header carries but X32-Edit cuts short."""
+    if len(name) <= SNIPPET_NAME_SHOWN:
+        return None
+    return (f"snippet name {name!r} is {len(name)} characters; X32-Edit lists its first "
+            f"{SNIPPET_NAME_SHOWN}")
 
 
 @dataclass
@@ -124,8 +134,7 @@ def _event_bit(family: str, rest: list[str]) -> int | None:
             return 7
         if sub in ("st", "mono", "mlevel"):
             return 11
-        if sub.isdigit():
-            n = int(sub)
+        if (n := slot_number(sub)) is not None:
             if family in ("bus", "main"):
                 return 12
             return 8 if n <= 8 else 9 if n <= 12 else 10
@@ -142,8 +151,8 @@ def classify(path: str) -> tuple[int, str | None, int | None] | None:
     fam = parts[0]
     if fam == "headamp" and len(parts) == 2:
         return (0, None, None)
-    if fam == "fx" and 2 <= len(parts) <= 3 and parts[1].isdigit():
-        return (12 + int(parts[1]), None, None)
+    if fam == "fx" and 2 <= len(parts) <= 3 and (slot := slot_number(parts[1])) is not None:
+        return (12 + slot, None, None)
     if fam == "outputs" and parts[1] != "rec":
         return (24, None, None)
     if path.startswith("/config/userrout/") and len(parts) == 3:
@@ -157,12 +166,12 @@ def classify(path: str) -> tuple[int, str | None, int | None] | None:
     if fam == "main" and len(parts) >= 3 and parts[1] in _MAIN_MASK:
         bit = _event_bit("main", parts[2:])
         return None if bit is None else (bit, "maingrps", _MAIN_MASK[parts[1]])
-    if fam in _STRIP_MASK and len(parts) >= 3 and parts[1].isdigit():
+    if fam in _STRIP_MASK and len(parts) >= 3 and (num := slot_number(parts[1])) is not None:
         bit = _event_bit(fam, parts[2:])
         if bit is None:
             return None
         mask, base = _STRIP_MASK[fam]
-        return (bit, mask, base + int(parts[1]) - 1)
+        return (bit, mask, base + num - 1)
     return None
 
 
@@ -185,9 +194,9 @@ def snippet_lines(ln: Line) -> list[str]:
     if fam == "main" and len(parts) == 3 and parts[2] == "mix" and parts[1] in _SPLIT_MAIN:
         subs = _SPLIT_MAIN[parts[1]]
     elif fam == "dca" and len(parts) == 2:
-        subs = ["fader", "on"]
         fields = _padded_fields(ln)
-        return [f"{ln.path}/fader {fields[1]}", f"{ln.path}/on {fields[0]}"][:len(fields)]
+        return [f"{ln.path}/{s} {fields[i]}" for s, i in (("fader", 1), ("on", 0))
+                if i < len(fields)]
     elif fam == "config" and len(parts) == 3 and parts[1] == "routing" and parts[2] in _SPLIT_ROUTING:
         subs = _SPLIT_ROUTING[parts[2]]
     elif ln.path == "/config/routing":

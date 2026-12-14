@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from ..model import Scene
+from ..model import Scene, slot_number
 from .iem import send_taps
 
 
@@ -42,8 +42,9 @@ def bus_rows(scene: Scene) -> list[BusRow]:
     linked = {2 * i + 1: bl.args[i] == "ON" for i in range(min(8, len(bl.args)))} if bl else {}
     fx_src: dict[int, int] = {}
     for ln in scene.find("/fx/"):
-        if ln.path.endswith("/source") and ln.args and ln.args[0].startswith("MIX"):
-            fx_src[int(ln.args[0][3:])] = int(ln.path.split("/")[2])
+        if (ln.path.endswith("/source") and ln.args and ln.args[0].startswith("MIX")
+                and (bus := slot_number(ln.args[0][3:])) is not None):
+            fx_src[bus] = int(ln.path.split("/")[2])
     fx_type = {int(ln.path.split("/")[2]): ln.args[0]
                for ln in scene.find("/fx/") if len(ln.path.split("/")) == 3 and ln.args}
     rows = []

@@ -13,7 +13,7 @@ import unicodedata
 from collections.abc import Callable
 from dataclasses import dataclass, field
 
-from ..model import HEADER_RE, Scene, read_file
+from ..model import HEADER_RE, Scene, read_file, slot_number
 from . import validate
 from .preset_header import preset_selects, unflagged_scopes
 from .presets import extract_preset, mirrored_sends
@@ -141,7 +141,7 @@ def _compare(scene: Scene, ch: int, preset: Scene, selects: Callable[[str], bool
             # desk leaves it out of a preset it writes
             want, have = want[:len(have) - 1], have[:-1]
         elif (have and 2 <= len(want) < len(have) and path.startswith("/mix/")
-              and path[len("/mix/"):].isdigit()):
+              and slot_number(path[len("/mix/"):]) is not None):
             have = have[:len(want)]   # a send line short of its bus's fields leaves the rest
         _tally(res, path, want, have)
     for path, src in took.items():

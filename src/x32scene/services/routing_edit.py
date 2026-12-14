@@ -55,23 +55,27 @@ def set_routswitch(scene: Scene, mode: str) -> str:
     return ln.args[0]
 
 
+def _typed_number(text: str | int) -> int | None:
+    """An int as given, or a typed string of ASCII digits read as one; None for anything else."""
+    return text if isinstance(text, int) else slot_number(str(text).strip())
+
+
 def encode_input_source(text: str | int) -> int:
     """An input source number from ``"AES50-A 3"``, ``"local 5"``, ``"card 7"``, ``"aux 2"``,
     ``"off"``, the label ``inputs`` prints (``"AES50-A input 3"``) or a bare number (0-168)."""
     if isinstance(text, bool):   # bool passes isinstance(int): false would read as "no input"
         raise ValueError(f"input source must be a name or a number, got {text!r}")
-    if isinstance(text, int) or str(text).strip().isdigit():
-        n = int(text)
+    if (n := _typed_number(text)) is not None:
         if not 0 <= n <= 168:
             raise ValueError(f"input source number must be 0-168, got {n}")
         return n
     words = str(text).strip().lower().split()
     if " ".join(words) in _INPUT_BY_NAME:
         return _INPUT_BY_NAME[" ".join(words)]
-    if len(words) < 2 or not words[-1].isdigit():
+    if len(words) < 2 or (n := slot_number(words[-1])) is None:
         raise ValueError(f"input source: '<kind> <n>' with kind local/aes50-a/aes50-b/card/aux,"
                          f" or a number; got {text!r}")
-    kind, n = " ".join(words[:-1]), int(words[-1])
+    kind = " ".join(words[:-1])
     base = _SOURCE_KINDS.get(kind)
     if base is None:
         raise ValueError(f"unknown input kind {kind!r}; use local, aes50-a, aes50-b, card, aux "
@@ -88,8 +92,7 @@ def parse_channel_source(text: str | int) -> tuple[str, int]:
     ``encode_input_source`` takes, which only a scene's routing turns into a slot."""
     if isinstance(text, bool):
         raise ValueError(f"channel source must be a name or a slot number, got {text!r}")
-    if isinstance(text, int) or str(text).strip().isdigit():
-        n = int(text)
+    if (n := _typed_number(text)) is not None:
         if not 0 <= n <= 64:
             raise ValueError(f"channel source slot must be 0-64, got {n}")
         return "slot", n
@@ -137,8 +140,7 @@ def encode_tap(text: str | int) -> int:
     ``"Direct Out Ch 5"``, ``"off"``) or a bare number (0-76)."""
     if isinstance(text, bool):   # bool passes isinstance(int): false would unpatch the output
         raise ValueError(f"output source must be a name or a number, got {text!r}")
-    if isinstance(text, int) or str(text).strip().isdigit():
-        n = int(text)
+    if (n := _typed_number(text)) is not None:
         if not 0 <= n <= 76:
             raise ValueError(f"output source number must be 0-76, got {n}")
         return n
@@ -186,8 +188,7 @@ def encode_out_source(text: str | int) -> int:
     ``encode_input_source`` takes, or a bare number."""
     if isinstance(text, bool):
         raise ValueError(f"user-out source must be a name or a number, got {text!r}")
-    if isinstance(text, int) or str(text).strip().isdigit():
-        n = int(text)
+    if (n := _typed_number(text)) is not None:
         if not 0 <= n <= 208:
             raise ValueError(f"user-out source number must be 0-208, got {n}")
         return n
@@ -195,12 +196,12 @@ def encode_out_source(text: str | int) -> int:
     if key in _OUT_SOURCE_BY_NAME:
         return _OUT_SOURCE_BY_NAME[key]
     kind, _, num = key.rpartition(" ")
-    if kind in _OUT_KINDS and num.isdigit():
+    if kind in _OUT_KINDS and (k := slot_number(num)) is not None:
         base, size = _OUT_KINDS[kind]
-        if not 1 <= int(num) <= size:
+        if not 1 <= k <= size:
             raise ValueError(f"{kind} sources run 1-{size}, got {num}")
-        return base + int(num) - 1
-    if kind in _SOURCE_KINDS and num.isdigit():
+        return base + k - 1
+    if kind in _SOURCE_KINDS and slot_number(num) is not None:
         return encode_input_source(key)
     raise ValueError(f"unknown user-out source {text!r}; use the words `record-map` prints "
                      "(Local input 5, Card 7, Output 9, P16 5, Aux Out 2, Monitor L), "

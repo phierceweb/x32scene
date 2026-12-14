@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import argparse
 
+from .model import slot_number
 from .services.scopes import SCOPES
 from .tables import SEND_TAPS
 
@@ -13,17 +14,19 @@ from .tables import SEND_TAPS
 def _move_arg(s: str) -> tuple[int, int]:
     """One stage-box move on the CLI: ``CH:IN``."""
     ch, sep, aes = s.partition(":")
-    if not (sep and ch.isdigit() and aes.isdigit()):
+    pair = slot_number(ch), slot_number(aes)
+    if not sep or None in pair:
         raise argparse.ArgumentTypeError(f"a move is CH:IN, like 1:13 — got {s!r}")
-    return int(ch), int(aes)
+    return pair
 
 
 def _strip_move_arg(s: str) -> tuple[int, int]:
     """One strip move on the CLI: ``FROM:TO``."""
     frm, sep, to = s.partition(":")
-    if not (sep and frm.isdigit() and to.isdigit()):
+    pair = slot_number(frm), slot_number(to)
+    if not sep or None in pair:
         raise argparse.ArgumentTypeError(f"a move is FROM:TO, like 5:12 — got {s!r}")
-    return int(frm), int(to)
+    return pair
 
 
 def _folded(*choices: str):

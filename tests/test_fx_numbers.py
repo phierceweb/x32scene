@@ -1,7 +1,7 @@
 """A number FX parameter takes a number, plain or in the desk's k notation, formatted like
 the desk's default; anything else is refused naming the parameter, with nothing written. An
-enum parameter is not checked against its tokens. An integer too large for a float is
-refused whatever the parameter."""
+enum parameter takes only one of its tokens. An integer too large for a float is refused
+whatever the parameter."""
 
 import contextlib
 import io
@@ -254,20 +254,24 @@ class EntryPointTest(unittest.TestCase):
                     self.assertIn("must be finite", err)
                     self.assertFalse(os.path.exists(out))
 
-    def test_a_plan_enum_is_not_checked_against_its_tokens(self):
-        root = os.path.dirname(os.path.dirname(os.path.dirname(EXAMPLE)))
-        with open(os.path.join(root, "docs", "band-plan.md"), encoding="utf-8") as fh:
-            said = "A parameter with a fixed set of values is not checked against that set."
-            self.assertTrue(said in " ".join(fh.read().split()), said)
+    def test_a_plan_enum_outside_its_tokens_exits_2_with_nothing_written(self):
+        ratios = "1.1 1.2 1.3 1.5 1.7 2 2.5 3 3.5 4 5 7 10 LIM"
         with tempfile.TemporaryDirectory() as d:
             plan, out = os.path.join(d, "plan.json"), os.path.join(d, "out.scn")
             for value in ("LIM", "banana", "2k0", "1/2"):
                 with self.subTest(value=value):
                     with open(plan, "w", encoding="utf-8") as fh:
                         json.dump({"fx": {"1": {"type": "CMB", "params": {"Ratio": value}}}}, fh)
-                    rc, _ = self._run("band-setup", EXAMPLE, plan, "-o", out, "--force")
-                    self.assertEqual(rc, 0)
-                    self.assertEqual(Scene.load(out).get("/fx/1/par").args[10], value)
+                    if os.path.exists(out):
+                        os.remove(out)
+                    rc, err = self._run("band-setup", EXAMPLE, plan, "-o", out)
+                    if value == "LIM":
+                        self.assertEqual(rc, 0)
+                        self.assertEqual(Scene.load(out).get("/fx/1/par").args[10], value)
+                        continue
+                    self.assertEqual((rc, err), (2, "plan failed, nothing written: CMB 'Ratio' = "
+                                                    f"{value!r}: one of {ratios}\n"))
+                    self.assertFalse(os.path.exists(out))
 
     def test_a_plan_writes_an_enum_token(self):
         with tempfile.TemporaryDirectory() as d:

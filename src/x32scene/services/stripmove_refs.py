@@ -6,7 +6,7 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass
 
-from ..model import Scene, put_field
+from ..model import Scene, put_field, slot_number
 from ..tables import LINK_WIDTHS, channel_to_tap, line_fields, tap_to_channel
 from .userctrl import retarget, strip_index
 
@@ -53,8 +53,8 @@ def reference_problems(scene: Scene, perm: dict[int, int]) -> list[str]:
         if "keysrc" not in names:
             continue
         v = ln.args[names.index("keysrc")]
-        if v.isdigit() and int(v) in perm:
-            problems.append(f"{ln.path} key source {v} names ch{int(v):02d}, which moves; "
+        if (n := slot_number(v)) is not None and n in perm:
+            problems.append(f"{ln.path} key source {v} names ch{n:02d}, which moves; "
                             "whether a key source names a channel or an input slot is not "
                             "desk-verified")
     for old, new in sorted(perm.items()):
@@ -89,8 +89,8 @@ def remap_references(scene: Scene, perm: dict[int, int]) -> list[RemappedRef]:
                 xx = strip_index(tok.strip(), button=userctrl.group(1) == "btn")
                 if xx is not None and xx + 1 in perm:
                     edits[i] = retarget(tok.strip(), perm[xx + 1] - 1)
-        elif fields and fields[0].strip().isdigit():
-            ch = tap_to_channel(int(fields[0]))
+        elif fields and (src := slot_number(fields[0].strip())) is not None:
+            ch = tap_to_channel(src)
             if ch in perm:
                 edits[0] = str(channel_to_tap(perm[ch]))
         before = list(fields)

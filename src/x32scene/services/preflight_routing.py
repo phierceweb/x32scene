@@ -10,7 +10,7 @@ from __future__ import annotations
 from ..model import Scene
 from ..tables import ROUTING_BLOCKS, USERROUT_SLOTS, decode_out_source, decode_source
 from .preflight_config import Finding, fail_unknown, mapping, numbered_items, want_str
-from .routing import routing_blocks, slot_number
+from .routing import routing_blocks, slot_number, unreadable_slot
 
 SECTIONS = frozenset({"routing"})
 _KEYS = frozenset({"mode", "blocks", "userrout"})
@@ -37,10 +37,11 @@ def _shape(scene: Scene, out: list[Finding]) -> None:
         ln = scene.get(path)
         if ln is None:
             out.append(Finding("FAIL", area, f"{path} missing — cannot verify", path))
-        elif len(ln.args) != slots:
+            continue
+        if len(ln.args) != slots:
             out.append(Finding("FAIL", area, f"carries {len(ln.args)} slot(s), not {slots}", path))
-        elif any(slot_number(a) is None for a in ln.args):
-            out.append(Finding("FAIL", area, "carries a non-numeric slot", path))
+        if (bad := unreadable_slot(scene, which)) is not None:
+            out.append(Finding("FAIL", area, bad, path))
 
 
 def _check_blocks(scene: Scene, blocks: dict, out: list[Finding]) -> None:

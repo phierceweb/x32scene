@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import re
 
-from ..model import Line
+from ..model import Line, slot_number
 from .preset_header import header_sections
 from .snippets import read_header as _snippet_header
 
@@ -45,9 +45,9 @@ def decode_header(text: str) -> dict | None:
             out.update(kind="snippet", **snip.describe())
             return out
         return out | {"kind": "unknown", "name": a[0].strip('"')}
-    if len(a) >= 5 and a[0].isdigit() and a[1].startswith('"'):
+    if len(a) >= 5 and (slot := slot_number(a[0])) is not None and a[1].startswith('"'):
         kind = PRESET_KINDS.get(a[2], "unknown")
-        out.update(kind=f"{kind} preset", slot=int(a[0]), name=a[1].strip('"'))
+        out.update(kind=f"{kind} preset", slot=slot, name=a[1].strip('"'))
         if kind == "channel":
             out["sections"] = header_sections(first)
         elif kind == "effect":

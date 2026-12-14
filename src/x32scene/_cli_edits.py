@@ -13,7 +13,7 @@ from ._cli_files import (clean, load_checked, read_checked, refuse_overwrite, wr
 from ._cli_inplace import IN_PLACE, apply_edit
 from ._cli_presets import run_extract_library
 from ._cli_record import RECORD_COMMANDS, run_record
-from ._cli_snippet import snippet_name
+from ._cli_snippet import snippet_name, warn_name
 from ._cli_sends import SEND_COMMANDS, run_send_tap
 
 from . import _views, _views_band
@@ -154,6 +154,7 @@ def run_edit(args) -> int:
         write_all(files, forced)
         print(said)
         if snip is not None and len(files) > 1:
+            warn_name(name)
             _views.cmd_snippet(snip, args.snippet)
         elif snip is not None:
             lost = f" ({', '.join(snip.skipped)})" if snip.skipped else ""

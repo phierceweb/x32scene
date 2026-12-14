@@ -9,14 +9,13 @@ from collections.abc import Iterable
 from ..model import Scene
 from ..tables import (OUTPUT_BANKS, routing_block_names, routing_vocab, tap_to_bus,
                       userrout_out_to_output)
-from .routing import routing_blocks, uout_start, userrout
+from .routing import block_start, routing_blocks, slot_number, uout_start, userrout
 
 
 def _block(tok: str) -> tuple[str, int]:
     """A routing token's (prefix, first number): 'UOUT9-16' -> ('UOUT', 9)."""
-    prefix = tok.rstrip("0123456789-")
-    digits = "".join(c for c in tok.split("-")[0] if c.isdigit())
-    return prefix, (int(digits) if digits else 1)
+    start = block_start(tok)
+    return tok.rstrip("0123456789-"), (1 if start is None else start)
 
 
 def output_sources(scene: Scene, bank: str) -> dict[int, int]:
@@ -24,8 +23,8 @@ def output_sources(scene: Scene, bank: str) -> dict[int, int]:
     out: dict[int, int] = {}
     for n in range(1, OUTPUT_BANKS[bank][0] + 1):
         ln = scene.get(f"/outputs/{bank}/{n:02d}")
-        if ln and ln.args and ln.args[0].isdigit():
-            out[n] = int(ln.args[0])
+        if ln and ln.args and (src := slot_number(ln.args[0])) is not None:
+            out[n] = src
     return out
 
 

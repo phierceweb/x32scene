@@ -10,6 +10,7 @@ import io
 import os
 import tempfile
 import unittest
+from unittest import mock
 
 from x32scene import Scene
 from x32scene.cli import main
@@ -72,18 +73,13 @@ class SetBusLinkCliTest(unittest.TestCase):
                     self.assertFalse(os.path.exists(out))
 
     def test_a_summary_that_cannot_be_made_writes_nothing(self):
-        lines = Scene.load(EXAMPLE).dump().split("\n")
-        i = next(i for i, ln in enumerate(lines) if ln.startswith("/outputs/main/01 "))
-        parts = lines[i].split(" ")
-        parts[1] = "²"
-        lines[i] = " ".join(parts)
-        with tempfile.TemporaryDirectory() as d:
-            scene, out = os.path.join(d, "in.scn"), os.path.join(d, "out.scn")
-            with open(scene, "w", encoding="utf-8", newline="") as fh:
-                fh.write("\n".join(lines))
-            code, text, err = _run("set-bus-link", scene, "14", "on", "-o", out)
-            self.assertEqual((code, text), (1, ""))
-            self.assertEqual(len(err.splitlines()), 1, err)
+        refusal = ValueError("/outputs/main/01 cannot be summarised")
+        with tempfile.TemporaryDirectory() as d, \
+                mock.patch("x32scene._views_ports.bus_link_lines", side_effect=refusal):
+            out = os.path.join(d, "out.scn")
+            code, text, err = _run("set-bus-link", EXAMPLE, "14", "on", "-o", out)
+            self.assertEqual((code, text, err),
+                             (1, "", "x32scene: /outputs/main/01 cannot be summarised\n"))
             self.assertFalse(os.path.exists(out))
 
     def test_snippet_edit_refuses_it_and_writes_nothing(self):

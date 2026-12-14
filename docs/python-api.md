@@ -58,6 +58,12 @@ line has been changed — `band_swap` counts them to report how much a plan move
 the line's spacing, trailing spaces included, as it was. `set_fields` raises ValueError when
 a replaced value would change how the line splits into tokens.
 
+`model.field_int(line, n)` and `model.field_float(line, n)` read value `n` (1-based) as the
+console writes a number, and raise ValueError naming the line, the field and the token for
+anything else; `field_int(..., signed=True)` also takes a leading minus.
+`model.slot_number(tok)` is the whole number a token of ASCII digits with no sign holds, and
+None for any other token or for one too long for Python to convert.
+
 Address a line by its **exact path**. `/outputs/main/01` and `/outputs/main/01/delay` share
 a prefix, and a startswith match over `/ch/01/mix` also catches all sixteen of its sends.
 

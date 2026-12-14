@@ -188,7 +188,9 @@ A `preset` or a `type` resets the slot to the console's own default parameter li
 `x32scene fx-types CODE` to list them. A number parameter takes a JSON number or a string
 that reads as one, the desk's `k` notation (`"7k2"`) included, and is written in its
 default's format; any other string is a plan error naming the parameter. A parameter with a
-fixed set of values is not checked against that set. A `GEQ` or `GEQ2` band or master
+fixed set of values takes one of its tokens as a JSON string, exactly as the desk writes it
+(`"LIM"`, `"1/2"`, `"2.5"`); a JSON number or any other string (`"on"`, `"2.0"`, `"12000"`
+for `"12k"`) is a plan error naming the set. A `GEQ` or `GEQ2` band or master
 outside −15…15 dB is a plan error, as is a number beyond about ±1.8e308 in any parameter; no
 other type's values are range-checked.
 

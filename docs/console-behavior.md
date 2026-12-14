@@ -27,7 +27,9 @@ truth, and it is worth running before you trust any generated scene at a gig.
 
 The desk names a scene from its **filename / console slot**, and overwrites the `#4.0#`
 header title on its next save. Setting the header title is still correct for a file you will
-read back with a tool, but do not rely on it for what shows on the console.
+read back with a tool, but do not rely on it for what shows on the console. The desk keeps
+16 characters of the name: a scene saved under a 17-character name lists the first 16
+(firmware 4.06).
 
 ## Cosmetic re-normalization is expected and harmless
 
@@ -221,6 +223,9 @@ Load buttons then push the values to the desk from there. Observed on a live con
 - Show Control → Snippets → Import + Load applied a snippet's body; a full pull afterwards
   differed from the baseline in exactly the snippet's lines. The snippet did not reach a
   desk show slot, and Copy/Paste does not cross from the computer list to the Mixer list.
+  The list shows the first 16 characters of a snippet's name, and its Param. Filter panel
+  showed no ticks for any imported snippet, though each Load applied exactly its file's
+  lines.
 - The same route carried a **whole monitor mix** between two bands' scenes: with one
   band's scene loaded, a 144-line snippet of another band's bus pair (both bus strips and
   every sender's send into them) was loaded. A full pull differed from the first scene

@@ -6,7 +6,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 
-from ..model import Line
+from ..model import Line, slot_number
 from .headers import decode_header
 
 
@@ -40,7 +40,7 @@ MIDI_TYPES = {0: "none", 1: "program change", 2: "control change", 3: "note"}
 
 
 def _is_int(tok: str) -> bool:
-    return tok.removeprefix("-").isdigit()
+    return slot_number(tok.removeprefix("-")) is not None
 
 
 def read_show(text: str) -> Show:
@@ -59,7 +59,7 @@ def read_show(text: str) -> Show:
             writer = ln.args[-1].strip('"') if len(ln.args) > 1 else ""
             continue
         kind, _, idx = ln.path.partition("/")
-        if kind not in ("scene", "snippet", "cue") or not idx.isdigit():
+        if kind not in ("scene", "snippet", "cue") or (index := slot_number(idx)) is None:
             continue
         decoded = {}
         if kind in ("scene", "snippet"):
@@ -68,9 +68,9 @@ def read_show(text: str) -> Show:
         if kind == "cue" and len(ln.args) >= 5 and all(
                 _is_int(a) for a in (ln.args[3], ln.args[4])):
             numb, scene, snippet = ln.args[0], ln.args[3], ln.args[4]
+            n = slot_number(numb)
             decoded = {"name": ln.args[1].strip('"'),
-                       "number": (f"{int(numb) // 100}.{int(numb) // 10 % 10}.{int(numb) % 10}"
-                                  if numb.isdigit() else numb),
+                       "number": f"{n // 100}.{n // 10 % 10}.{n % 10}" if n is not None else numb,
                        "skip": ln.args[2] == "1",
                        "scene": None if scene == "-1" else int(scene),
                        "snippet": None if snippet == "-1" else int(snippet)}
@@ -79,7 +79,7 @@ def read_show(text: str) -> Show:
                 decoded["midi"] = {"type": MIDI_TYPES.get(kind_no, str(kind_no)),
                                    "channel": int(ln.args[6]),
                                    "params": [int(ln.args[7]), int(ln.args[8])]}
-        entries.append(ShowEntry(kind, int(idx), ln.args, decoded))
+        entries.append(ShowEntry(kind, index, ln.args, decoded))
     return Show(name, writer, entries, has_show_line)
 
 
@@ -95,7 +95,8 @@ class Cue:
     def numb(self) -> int:
         """The desk's cue integer: 1.2.3 -> 123, 1 -> 100."""
         parts = self.number.split(".") + ["0", "0"]
-        if len(parts) > 5 or not all(p.isdigit() for p in parts) or not 0 <= int(parts[0]) <= 500:
+        if (len(parts) > 5 or any(slot_number(p) is None for p in parts)
+                or not 0 <= int(parts[0]) <= 500):
             raise ValueError(f"cue number must look like 1, 1.2 or 1.2.3 (0-500), got {self.number!r}")
         if int(parts[1]) > 9 or int(parts[2]) > 9:
             raise ValueError(f"cue sub-numbers run 0-9, got {self.number!r}")
@@ -120,9 +121,10 @@ def parse_cue(text: str) -> Cue:
             cue.skip = True
         elif w.startswith("scene=") or w.startswith("snippet="):
             key, _, val = w.partition("=")
-            if not val.isdigit() or not 0 <= int(val) <= 99:
+            n = slot_number(val)
+            if n is None or not 0 <= n <= 99:
                 raise ValueError(f"cue {cue.number}: {key} must be a slot 0-99, got {val!r}")
-            setattr(cue, key, int(val))
+            setattr(cue, key, n)
         else:
             name.append(w)
     cue.name = " ".join(name)

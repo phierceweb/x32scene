@@ -6,7 +6,7 @@ about cabling; none of this verifies a cable.
 
 from __future__ import annotations
 
-from ..model import Scene
+from ..model import Scene, slot_number
 from ..tables import decode_tap, tap_to_bus
 from .preflight_config import Finding
 from .stage import owner_label, stage_entries
@@ -19,7 +19,7 @@ def _pinned(expected: dict, bank: str, n: int) -> dict | None:
     if not isinstance(entries, dict):
         return None
     for key, entry in entries.items():
-        if str(key).isdigit() and int(key) == n and isinstance(entry, dict):
+        if slot_number(str(key)) == n and isinstance(entry, dict):
             return entry
     return None
 
@@ -29,11 +29,10 @@ def check(scene: Scene, expected: dict, stage: dict, out: list[Finding]) -> None
         area, path = f"stage {bank} {n:02d}", f"/outputs/{bank}/{n:02d}"
         who = owner_label(entry)
         ln = scene.get(path)
-        if ln is None or not ln.args or not ln.args[0].isdigit():
+        if ln is None or not ln.args or (src := slot_number(ln.args[0])) is None:
             out.append(Finding("FAIL", area, f"documented ({who}) but the scene has no such "
                                "line", path))
             continue
-        src = int(ln.args[0])
         if src == 0:
             out.append(Finding("FAIL", area, f"documented as feeding {who} but carries "
                                "nothing (src 0)", path))

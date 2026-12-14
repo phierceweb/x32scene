@@ -13,7 +13,7 @@ from dataclasses import dataclass
 
 from ..model import HEADER_WIDTH, Scene, check_token
 from ..tables_fx import (
-    FX_DEFAULTS, FX_DISPLAY_TYPE, FX_ENUM_PARAMS, FX_PARAMS, FX_SIDE_RACK_TYPES, FX_TYPES,
+    FX_DEFAULTS, FX_DISPLAY_TYPE, FX_ENUM_VALUES, FX_PARAMS, FX_SIDE_RACK_TYPES, FX_TYPES,
     GEQ_GAIN_DB, decode_fx, geq_param_names,
 )
 
@@ -65,8 +65,21 @@ def _refuse_unwritable(code: str) -> None:
                      "see `x32scene fx-types`")
 
 
+def _enum_token(code: str, name: str, value: object) -> str:
+    """``value`` when it is one of the parameter's tokens as the desk writes them; anything
+    else, a number included, is a ValueError naming the set."""
+    tokens = FX_ENUM_VALUES[code][name]
+    if not isinstance(value, str) or value not in tokens:
+        raise ValueError(f"{code} {name!r} = {value!r}: one of {' '.join(tokens)}")
+    return value
+
+
 def _check_range(code: str, param: str, tok: str) -> None:
-    """Refuse a graphic-EQ gain the desk would not take; other types' ranges are not checked."""
+    """Refuse an enum token outside its set and a graphic-EQ gain the desk would not take;
+    other number ranges are not checked."""
+    if param in FX_ENUM_VALUES.get(code, {}):
+        _enum_token(code, param, tok)
+        return
     if code not in _GEQ_NAMES:
         return
     lo, hi = GEQ_GAIN_DB
@@ -81,7 +94,8 @@ def _check_range(code: str, param: str, tok: str) -> None:
 def set_fx_param(scene: Scene, slot: int, param: str, raw_value: str) -> None:
     """Set one FX parameter by name. raw_value is the exact X32 token (e.g. '5k06', '+10',
     '30') — FX params have type-specific formats, so the caller supplies the literal token.
-    A graphic-EQ gain outside ``GEQ_GAIN_DB`` raises ValueError.
+    An enum token outside its set, or a graphic-EQ gain outside ``GEQ_GAIN_DB``, raises
+    ValueError.
     """
     tline = scene.get(f"/fx/{slot}")
     if not tline or not tline.args:
@@ -207,10 +221,11 @@ def set_fx_source(scene: Scene, slot: int, left: str, right: str | None = None) 
 
 def set_fx_params(scene: Scene, slot: int, values: dict[str, float | int | str]) -> dict[str, str]:
     """Set parameters by name with values formatted like the desk's defaults; returns each
-    name's token as written. A number parameter, one in ``FX_PARAMS`` but not
-    ``FX_ENUM_PARAMS``, takes a finite number or a string that reads as one (the desk's
-    ``7k2`` included), else ValueError; an integer too large for a float is a ValueError
-    for any parameter. Every value is checked before any is written."""
+    name's token as written. An enum, one in ``FX_ENUM_VALUES``, takes one of its tokens
+    exactly as the desk writes it, else ValueError naming them. A number parameter takes a
+    finite number or a string that reads as one (the desk's ``7k2`` included), else
+    ValueError; an integer too large for a float is a ValueError for any parameter. Every
+    value is checked before any is written."""
     tline = scene.get(f"/fx/{slot}")
     if not tline or not tline.args:
         raise KeyError(f"no /fx/{slot}")
@@ -219,15 +234,18 @@ def set_fx_params(scene: Scene, slot: int, values: dict[str, float | int | str])
         _refuse_unwritable(code)
     defaults = fx_defaults(code)
     names = param_names(code)
-    enums = FX_ENUM_PARAMS.get(code, ())
+    enums = FX_ENUM_VALUES.get(code, {})
     written = {}
     for name, value in values.items():
         if name not in names:
             raise ValueError(f"{name!r} is not a {code} parameter; "
                              f"see `x32scene fx-types {code}`")
         _refuse_too_large(code, name, value)
+        if name in enums:
+            written[name] = _enum_token(code, name, value)
+            continue
         default = defaults[names.index(name)]
-        if code in FX_PARAMS and name not in enums:
+        if code in FX_PARAMS:
             value = _number(code, name, default, value)
         written[name] = format_like(default, value)
         _check_range(code, name, written[name])
@@ -259,6 +277,8 @@ def apply_fx(scene: Scene, slot: int, text: str, *, source: bool = False) -> str
     body = {ln.path: ln for ln in Scene.parse(text).lines if ln.path in ("type", "source", "par")}
     if "type" not in body or "par" not in body:
         raise ValueError("not an effect preset: needs `type` and `par` lines")
+    if not body["type"].args:
+        raise ValueError("not an effect preset: its `type` line names no type")
     code = body["type"].args[0]
     set_fx_type(scene, slot, code)
     par = scene.get(f"/fx/{slot}/par")

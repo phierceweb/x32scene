@@ -7,7 +7,7 @@ import socket
 import time
 from dataclasses import dataclass, field
 
-from ..model import Line
+from ..model import Line, slot_number
 from ..tables_fx import FX_DISPLAY_TYPE, decode_fx
 from .osc import X32_PORT, OscError, decode_message, desk_address, encode_message
 from .osc_pull import GIVE_UP, pull_lines
@@ -86,17 +86,17 @@ def selected_strip(idx: int) -> str:
 def state_words(stat: dict[str, str]) -> dict[str, str]:
     """The raw -stat values a person reads at a glance."""
     out = {}
-    if "-stat/selidx" in stat and stat["-stat/selidx"].isdigit():
-        out["selected"] = selected_strip(int(stat["-stat/selidx"]))
+    if (idx := slot_number(stat.get("-stat/selidx", ""))) is not None:
+        out["selected"] = selected_strip(idx)
     for key, label in (("solo", "solo active"), ("sendsonfader", "sends on faders"),
                        ("usbmounted", "USB drive"), ("remote", "DAW remote"), ("lock", "lock"),
                        ("xcardsync", "card sync"), ("autosave", "autosave")):
         if f"-stat/{key}" in stat:
             out[label] = stat[f"-stat/{key}"]
-    if "-stat/xcardtype" in stat and stat["-stat/xcardtype"].isdigit():
-        out["expansion card"] = _XCARD.get(int(stat["-stat/xcardtype"]), stat["-stat/xcardtype"])
-    if "-stat/tape/state" in stat and stat["-stat/tape/state"].isdigit():
-        out["USB recorder"] = _TAPE.get(int(stat["-stat/tape/state"]), stat["-stat/tape/state"])
+    if (card := slot_number(stat.get("-stat/xcardtype", ""))) is not None:
+        out["expansion card"] = _XCARD.get(card, stat["-stat/xcardtype"])
+    if (tape := slot_number(stat.get("-stat/tape/state", ""))) is not None:
+        out["USB recorder"] = _TAPE.get(tape, stat["-stat/tape/state"])
     if "-stat/tape/file" in stat:
         out["USB file"] = stat["-stat/tape/file"].strip('"')
     return out
@@ -149,7 +149,8 @@ def slot_words(kind: str, args: list[str]) -> str:
     if kind == "cue":
         # numb "name" skip scene snippet miditype midichan midipara1 midipara2
         numb = args[0] if args else "?"
-        num = f"{int(numb) // 100}.{int(numb) // 10 % 10}.{int(numb) % 10}" if numb.isdigit() else numb
+        n = slot_number(numb)
+        num = numb if n is None else f"{n // 100}.{n // 10 % 10}.{n % 10}"
         scene = args[3] if len(args) > 3 else "-1"
         snip = args[4] if len(args) > 4 else "-1"
         parts = [f"cue {num}"]

@@ -6,6 +6,8 @@ A `.chn` (or partial scene) contains only the paths whose scope was checked at s
 
 from __future__ import annotations
 
+from ..model import slot_number
+
 # dialog order. insert/automix have no checkbox of their own, but need a scope or they
 # vanish silently from a full preset.
 SCOPES = ["ha", "scribble", "gate", "comp", "eq", "sends", "mainfader",
@@ -51,6 +53,6 @@ def scope_of(bare_path: str) -> str | None:
         return "automix"
     if bare_path.startswith("/mix/"):
         tail = bare_path[len("/mix/"):]
-        if tail.isdigit():
+        if slot_number(tail) is not None:
             return "sends"
     return None

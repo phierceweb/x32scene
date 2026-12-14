@@ -7,7 +7,7 @@ carry a /grp line, so membership is reported and edited by strip path.
 
 from __future__ import annotations
 
-from ..model import Scene
+from ..model import GROUP_MASK, Scene
 from ..tables import strip_path as _strip
 
 # Strip families carrying a /grp line, in console order. (/config/dp48/grp is a P16
@@ -71,7 +71,10 @@ def _set_group(scene: Scene, strip: int | str, arg: int, group: int, on: bool) -
     if not ln:
         raise KeyError(f"no {_strip(strip)}/grp")
     ln.require(arg + 1)
-    ln.set_arg(arg, _set_bit(ln.args[arg], group, on))
+    mask = ln.args[arg]
+    if not GROUP_MASK.fullmatch(mask) or len(mask) <= group:
+        raise ValueError(f"{ln.path} field {arg + 1} holds {mask!r}, not a group mask")
+    ln.set_arg(arg, _set_bit(mask, group, on))
 
 
 def set_dca(scene: Scene, strip: int | str, dca: int, on: bool = True) -> None:

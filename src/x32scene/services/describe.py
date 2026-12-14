@@ -8,7 +8,7 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass, field
 
-from ..model import HEADER_RE, Line, Scene
+from ..model import HEADER_RE, Line, Scene, slot_number
 from ..tables import decode_tap, line_fields
 from ..tables_fx import decode_fx, geq_param_names
 from .diff import Change
@@ -107,8 +107,8 @@ def _names(scene: Scene, path: str, nargs: int) -> list[str]:
 
 
 def _value(path: str, name: str, tok: str) -> str:
-    if name == "src" and path.startswith("/outputs/") and tok.isdigit():
-        return f"{tok} ({decode_tap(int(tok))})"
+    if name == "src" and path.startswith("/outputs/") and (n := slot_number(tok)) is not None:
+        return f"{tok} ({decode_tap(n)})"
     if name == "type" and re.match(r"^/fx/\d$", path):
         return f"{tok} ({decode_fx(tok)})"
     return tok
@@ -137,7 +137,7 @@ def describe(scene: Scene, change: Change, owners: dict[int, int] | None = None)
 def _rank(group: str) -> tuple:
     if group.startswith("/"):
         parts = group.split("/")[1:]
-        num = int(parts[1]) if len(parts) > 1 and parts[1].isdigit() else 0
+        num = (slot_number(parts[1]) if len(parts) > 1 else None) or 0
         return (0, _FAMILIES.index(parts[0]), num, parts[1] if len(parts) > 1 else "")
     return (1, _SECTIONS.index(group) if group in _SECTIONS else len(_SECTIONS), 0, "")
 

@@ -11,13 +11,14 @@ False = silenced any way (muted, LR unassigned, or fader at −∞).
 
 from __future__ import annotations
 
-from ..model import Scene
+from ..model import Line, Scene, field_float
 from . import (preflight_groups, preflight_links, preflight_monitor, preflight_outputs,
                preflight_routing, preflight_sends, preflight_stage)
 from .jsonfile import read_json
 from .preflight_config import (Finding, fail_unknown, mapping, numbered_items, spec,
                                want_bool, want_number, want_str)
-from .routing import channel_headamp_index, config_slot, record_map, resolve_in_slot
+from .routing import (channel_headamp_index, config_slot, record_map, resolve_in_slot,
+                      uin_in_index, unreadable_slot)
 from .stage import stage_entries
 
 __all__ = ["GAIN_TOLERANCE_DB", "Finding", "coverage", "load_expected", "physical_outputs",
@@ -50,7 +51,15 @@ def _in_main(mix_args: list[str]) -> bool:
             and mix_args[1] != "-oo" and mix_args[2] == "ON")
 
 
-def _check_channel(scene: Scene, ch: int, exp: dict, tol: float, out: list[Finding]) -> None:
+def _through_bad_patch(scene: Scene, cfg: Line, bad_in: str | None) -> str | None:
+    """``bad_in`` when the channel's source is read through /config/userrout/in."""
+    if bad_in is None or uin_in_index(scene, config_slot(cfg)) is None:
+        return None
+    return bad_in
+
+
+def _check_channel(scene: Scene, ch: int, exp: dict, tol: float, out: list[Finding], *,
+                   bad_in: str | None) -> None:
     area = f"ch {ch:02d}"
     fail_unknown(exp, _CH_KEYS, area, out)
     cfg_path = f"/ch/{ch:02d}/config"
@@ -62,11 +71,12 @@ def _check_channel(scene: Scene, ch: int, exp: dict, tol: float, out: list[Findi
     want = want_str(exp, "name", area, out)
     if want is not None and name != want:
         out.append(Finding("FAIL", area, f'name "{name}" != expected "{want}"', cfg_path))
-    want = want_str(exp, "source", area, out)
-    if want is not None:
+    want_src = want_str(exp, "source", area, out)
+    blocked = _through_bad_patch(scene, cfg, bad_in) if want_src is not None else None
+    if want_src is not None and blocked is None:
         src = resolve_in_slot(scene, config_slot(cfg))
-        if src != want:
-            out.append(Finding("FAIL", area, f"source {src} != expected {want}", cfg_path))
+        if src != want_src:
+            out.append(Finding("FAIL", area, f"source {src} != expected {want_src}", cfg_path))
     want_main = want_bool(exp, "in_main", area, out)
     if want_main is not None:
         mix_path = f"/ch/{ch:02d}/mix"
@@ -83,7 +93,11 @@ def _check_channel(scene: Scene, ch: int, exp: dict, tol: float, out: list[Findi
                                    f"{got} the main blend, expected {want_s} it", mix_path))
     phantom = want_bool(exp, "phantom", area, out)
     gain = want_number(exp, "gain", area, out)
-    if phantom is None and gain is None:
+    if blocked is None and (phantom is not None or gain is not None):
+        blocked = _through_bad_patch(scene, cfg, bad_in)
+    if blocked is not None:
+        out.append(Finding("FAIL", area, f"cannot be checked: {blocked}", "/config/userrout/in"))
+    if (phantom is None and gain is None) or blocked is not None:
         return
     idx = channel_headamp_index(scene, ch)
     ha_path = f"/headamp/{idx:03d}" if idx is not None else None
@@ -100,7 +114,7 @@ def _check_channel(scene: Scene, ch: int, exp: dict, tol: float, out: list[Findi
                 f"phantom {'ON' if actual else 'OFF'} != expected "
                 f"{'ON' if phantom else 'OFF'}", ha_path))
     if gain is not None:
-        actual_gain = float(ha.args[0])
+        actual_gain = field_float(ha, 1)
         drift = actual_gain - gain
         if abs(drift) > tol:
             out.append(Finding(
@@ -113,6 +127,7 @@ def preflight(scene: Scene, expected: dict, *, stage: dict | None = None) -> lis
     """All deviations of ``scene`` from the expected-config (and from the stage sidecar,
     when one is given). Empty list == preflight OK."""
     out: list[Finding] = []
+    bad = {which: unreadable_slot(scene, which) for which in ("in", "out")}
     fail_unknown(expected, _TOP_KEYS, "config", out)
     tol = want_number(expected, "gain_tolerance_db", "config", out)
     tol = GAIN_TOLERANCE_DB if tol is None else tol
@@ -121,11 +136,14 @@ def preflight(scene: Scene, expected: dict, *, stage: dict | None = None) -> lis
                                   "channels", out, lo=lo, hi=hi):
         entry = spec(exp, f"ch {ch:02d}", out)
         if entry is not None:
-            _check_channel(scene, ch, entry, tol, out)
+            _check_channel(scene, ch, entry, tol, out, bad_in=bad["in"])
     lo, hi = _SECTIONS["record"]
     record = numbered_items(mapping(expected, "record", "config", out), "record", out,
                             lo=lo, hi=hi)
-    if record:
+    if record and bad["out"] is not None:
+        out.append(Finding("FAIL", "record", f"cannot be checked: {bad['out']}",
+                           "/config/userrout/out"))
+    elif record:
         actual = dict(record_map(scene))
         for trk, want in record:
             got = actual.get(trk)

@@ -16,31 +16,34 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from ..model import Line, Scene
+from ..model import Line, Scene, slot_number
 from ..tables import (AUX_BANK_USB, ROUTING_BLOCKS, SLOT_RETURNS, decode_out_source,
                       decode_source, routing_block_names, routing_vocab)
 
 
-def slot_number(tok: str) -> int | None:
-    """The number a slot token holds as the console writes one, ASCII digits with no sign;
-    None for any other token."""
-    try:
-        return int(tok) if tok.isascii() and tok.isdigit() else None
-    except ValueError:   # more digits than int() converts
-        return None
+def unreadable_slot(scene: Scene, which: str) -> str | None:
+    """What stops :func:`userrout` reading /config/userrout/``which``: the first slot holding
+    no number, named with its line; None when every slot reads or the line is absent."""
+    ln = scene.get(f"/config/userrout/{which}")
+    for i, tok in enumerate(ln.args if ln else [], start=1):
+        if slot_number(tok) is None:
+            return f"{ln.path} slot {i} holds {tok!r}, not a number"
+    return None
 
 
 def userrout(scene: Scene, which: str) -> list[int]:
     """The /config/userrout/in (32) or /out (48) slot values; [] when the line is absent.
-    ValueError naming the line and the slot for a token that is no number."""
+    ValueError with :func:`unreadable_slot`'s message for a token that is no number."""
+    if (bad := unreadable_slot(scene, which)) is not None:
+        raise ValueError(bad)
     ln = scene.get(f"/config/userrout/{which}")
-    slots: list[int] = []
-    for i, tok in enumerate(ln.args if ln else [], start=1):
-        n = slot_number(tok)
-        if n is None:
-            raise ValueError(f"{ln.path} slot {i} holds {tok!r}, not a number")
-        slots.append(n)
-    return slots
+    return [int(tok) for tok in ln.args] if ln else []
+
+
+def block_start(block: str) -> int | None:
+    """The number the ASCII digits before a routing token's first ``-`` spell (``UOUT9-16``
+    -> 9, ``P161-8`` -> 161); None when there are none or too many to convert."""
+    return slot_number("".join(c for c in block.split("-")[0] if c.isascii() and c.isdigit()))
 
 
 def routing_blocks(scene: Scene, key: str) -> list[str]:
@@ -139,8 +142,8 @@ def uin_in_index(scene: Scene, slot: int, *, bank: str | None = None) -> int | N
     block = blocks[b]
     if block.rstrip("0123456789-") != "UIN":
         return None
-    digits = "".join(c for c in block.split("-")[0] if c.isdigit())
-    start = int(digits) if digits else 8 * b + 1
+    if (start := block_start(block)) is None:
+        start = 8 * b + 1
     return start - 1 + (slot - 1) - 8 * b
 
 
@@ -156,8 +159,8 @@ def decode_direct_block(block: str, offset: int) -> int:
     base = _DIRECT_BASES.get(prefix)
     if base is None:
         return 0
-    digits = "".join(c for c in block.split("-")[0] if c.isdigit())
-    return base + (int(digits) if digits else 1) + offset
+    start = block_start(block)
+    return base + (1 if start is None else start) + offset
 
 
 def resolve_in_slot_number(scene: Scene, slot: int, *, bank: str | None = None) -> int:
@@ -248,7 +251,8 @@ def record_map(scene: Scene) -> list[tuple[int, str]]:
     track_no = 1
     for b, block in enumerate(blocks):
         prefix = block.rstrip("0123456789-")
-        start = int("".join(c for c in block.split("-")[0] if c.isdigit()) or "1")
+        start = block_start(block)
+        start = 1 if start is None else start
         first = uout_start("CARD", block=b, tok=block)
         for off in range(8):
             k = start + off

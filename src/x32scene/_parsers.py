@@ -12,12 +12,14 @@ from .services.validate import KINDS
 from ._parsers_edit import _add_edits, _choice
 from ._parsers_live import _add_live
 from ._parsers_routing import _add_fx_routing
+from .model import slot_number
 from .tables import OUTPUT_BANKS
 
 
 def _strip_arg(s: str):
     """A strip target on the CLI: a bare number (channel) or a path like /bus/01, /main/st."""
-    return int(s) if s.isdigit() else s
+    n = slot_number(s)
+    return s if n is None else n
 
 
 # the views registered in a loop; every other command carries help= at its add_parser

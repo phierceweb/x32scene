@@ -59,8 +59,9 @@ A `.scn` opens with a header line padded with spaces to **127 characters**:
 #4.0# "Example Rig" "" %000000000 1
 ```
 
-The version differs by firmware — `#2.7#`, `#3.1#` and `#4.0#` all occur. **Scene names
-truncate to about 16 characters** in the header.
+The version differs by firmware — `#2.7#`, `#3.1#` and `#4.0#` all occur. **The desk keeps
+the first 16 characters of a scene's name:** a scene saved under a 17-character name lists
+the first 16 (firmware 4.06).
 
 The scene header's `%` field is the **scene safes**: nine digits read right to left, bit 0
 unused, then Talkback, Effects, Mix Buses, Chan Process, Configuration, Preamp (HA), Output
@@ -524,15 +525,20 @@ to `par` 1 moved the 20 Hz fader, to 31 the 20 kHz one, to 33 the B side's 20 Hz
 to match and stay read-only.
 
 A parameter is a number or one of a fixed set of tokens, as Maillot's tables list it
-(`linf` or `logf` against `enum`); `tables_fx.FX_ENUM_PARAMS` names the 142 enums. A
-number parameter keeps the format of the desk's default for its slot: the same decimals;
-under a signed default such as `-15`, a sign (`+5`), with zero written as desk files write
-it there, `+0`, or `0.0` with decimals; no minus on a value that rounds to zero; and under
-a default in `k` notation (`7k2` is 7200) a value from 1000 up keeps the default's digits
-after the `k`, while one below 1000 is a plain number, whole under a one-digit default such
-as `7k2` and with one decimal under a two-digit one such as `6k50`.
-An enum's tokens are words (`ON`, `SER`), fractions (`1/2`, `1/4X`) and numbers that are
-labels rather than values: a combinator's ratio `3`, a PQ5's mid frequency `1k5`.
+(`linf` or `logf` against `enum`); `tables_fx.FX_ENUM_VALUES` holds the 142 enums' tokens
+in the desk's index order, read from those tables by parameter number, since the protocol's
+names differ from the desk's in places (P1A's tenth parameter is `Hi Freq` there, `Att
+Freq` here). Over OSC an enum parameter takes its index as an integer; on an X32 Rack at
+firmware 4.06, an index one past the end landed on the last token. A number parameter keeps
+the format of the desk's default for its slot: the same decimals; under a signed default
+such as `-15`, a sign (`+5`), with zero written as desk files write it there, `+0`, or
+`0.0` with decimals; no minus on a value that rounds to zero; and under a default in `k`
+notation (`7k2` is 7200) a value from 1000 up keeps the default's digits after the `k`,
+while one below 1000 is a plain number, whole under a one-digit default such as `7k2` and
+with one decimal under a two-digit one such as `6k50`. An enum's tokens are words (`ON`,
+`SER`), fractions (`1/2`, `1/4X`) and numbers that are labels rather than values: a
+combinator's ratio `3`, a PQ5's mid frequency `1k5`. An enum takes only its own tokens,
+spelled as listed: `2.0` is not a ratio of `2`, nor `12000` a P1A frequency of `12k`.
 
 ## Verified vs inferred
 
@@ -552,6 +558,7 @@ oversights:
 | Output lines in a `.rou` | Published; the factory routing presets X32-Edit exports carry none (four lines: `IN`, `AES50A`, `AES50B`, `CARD`); a desk-saved preset not yet seen |
 | GEQ band labels | Verified on a console for `GEQ` and `GEQ2` (fader labels, and `par` 1, 31 and 33 moved the 20 Hz, 20 kHz and B-side 20 Hz faders); `TEQ`/`TEQ2` assumed to match |
 | `PIT` parameters | Read off X32-Edit's editor with the slot set to `PIT` on a desk (firmware 4.06): Semi −12…+12, Cent −50…+50, Delay 0–500 ms, Lo Cut 10–500 Hz, Hi Cut 2–20 kHz, Mix 0–100, in that order; the desk's default line is `0 0 5.0 52 15k8 100`. The published table's Gain and Pan at 4–5 are wrong |
+| FX enum tokens | Every set read back from an X32 Rack on firmware 4.06 by writing each index over OSC: the protocol's spelling held everywhere, DES `FEM`/`MALE` and `ST`/`MS`, EDI `ST`/`M/S` and FILT's waves `TRI SIN SAW SAW- RMP SQU RND` included; its order did not for the combinator's `Meter Mode`, `GR PEAK SBC` on the desk |
 | Total line count per scene | Varies with console model and firmware — only *agreement across a library* is checkable |
 
 ## Related save types
@@ -578,6 +585,10 @@ except that a strip's main-mix line, a DCA line and the routing banks are **spli
 sub-path per field** (`/ch/01/mix/fader`, `/ch/01/mix/on`, `/dca/1/fader`,
 `/config/routing/IN/1-8`, …), each keeping the padding the scene wrote. `x32scene snippet`
 writes one from a delta and derives the masks from the body.
+
+X32-Edit lists a snippet by the first **16 characters** of its name (seen on import,
+firmware 4.06); the file carries the whole name, and `x32scene` writes a longer one with a
+warning. Neither the manual nor the protocol document gives a length.
 
 A snippet x32scene wrote from two fader edits was loaded through X32-Edit onto a live
 console: a full pull afterwards differed from the baseline in exactly those two fields.

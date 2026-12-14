@@ -10,7 +10,7 @@ strip is always edited alone. Each setter returns the strip paths it edited.
 
 from __future__ import annotations
 
-from ..model import Scene
+from ..model import Scene, slot_number
 from ..tables import LINKCFG, LINK_LINES, strip_path as _strip
 
 # ---- X32 numeric formatting -------------------------------------------------
@@ -71,9 +71,9 @@ def pair_linked(scene: Scene, path: str) -> str | None:
     """The linked partner's strip path, or None."""
     fam, _, num = path.rpartition("/")
     line = LINK_LINES.get(fam)
-    if line is None or not num.isdigit():
+    n = slot_number(num)
+    if line is None or n is None:
         return None
-    n = int(num)
     ln = scene.get(line)
     idx = (n - 1) // 2
     if not ln or idx >= len(ln.args) or ln.args[idx] != "ON":

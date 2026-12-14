@@ -7,7 +7,7 @@ from __future__ import annotations
 import math
 from pathlib import Path
 
-from ..model import Scene
+from ..model import Scene, slot_number
 from ..services import channelfx as _cfx
 from ..services import fx as _fx
 from ..services import routing_edit as _rt
@@ -72,7 +72,7 @@ def _read(plan: dict, rel: str) -> str:
 def validate_channel_proc(ch: int, spec: dict) -> None:
     w = f"channel {ch}"
     for band_s, band in _obj(f"{w}: eq", spec.get("eq", {})).items():
-        if not str(band_s).isdigit() or not 1 <= int(band_s) <= 6:
+        if (n := slot_number(str(band_s))) is None or not 1 <= n <= 6:
             raise ValueError(f"{w}: eq band must be 1-6, got {band_s!r}")
         _only(f"{w}: eq {band_s}", _obj(f"{w}: eq {band_s}", band), _EQ_KEYS)
         for k in ("freq", "gain", "q"):
