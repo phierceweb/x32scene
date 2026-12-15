@@ -95,8 +95,12 @@ Any other key is an error. Keys beginning `_` are comments and are ignored.
 | `source` | an input source in words (`"local 5"`, `"aes50-a 3"`, `"card 7"`, `"aux 2"`, `"off"`, or any source `inputs` prints), written as the channel's own slot when that already reads it, else the lowest slot that reads it in the bank the switch selects (`IN`, or `PLAY` under `PLAY`), after the plan's own `routing`; or a slot number 0–64. A source no slot reads raises |
 | `lowcut` | `{on, freq}` |
 | `eq` | band `"1"`–`"6"` → `{type, freq, gain, q}` |
-| `comp` | `{thr, ratio, makeup, attack, release}` |
-| `gate` | `{thr, range, attack, release}` |
+| `comp` | `{thr, ratio, makeup, attack, release, on, knee, det, hold}`: `knee` a whole number 0–5, `det` `"PEAK"` or `"RMS"`, `hold` 0.02–2000 ms |
+| `gate` | `{thr, range, attack, release, on, hold}`: `hold` 0.02–2000 ms |
+
+`comp.on` and `gate.on` are JSON booleans: a string (`"false"`) or a number (`1`) is
+refused, as for `phantom`. `comp.knee` is a JSON whole number: `2.5`, `2.0` and `"2"` are
+refused. `comp.det` is a string, written as given.
 
 `comp.ratio` is the one **string** among the numbers: one of the console's twelve enum
 tokens `"1.1" "1.3" "1.5" "2.0" "2.5" "3.0" "4.0" "5.0" "7.0" "10" "20" "100"`, with

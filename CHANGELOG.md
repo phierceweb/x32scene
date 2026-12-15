@@ -3,6 +3,46 @@
 All notable changes to this project are documented here.
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versioning: [SemVer](https://semver.org/).
 
+## [0.15.0] — 2026-12-14
+
+### Added
+- `set-dca SCENE STRIP DCA on|off` and `set-mute-group SCENE STRIP GROUP on|off` add a
+  strip to a DCA (1–8) or a mute group (1–6) or take it out, on any strip with a `/grp`
+  line. `set-assign SCENE STRIP --lr on|off` assigns a channel, aux-in, FX return or bus
+  to the main LR bus or takes it off; a matrix, `/main/st`, `/main/m` or a DCA is refused.
+  All three mirror to a stereo-linked partner while the `fdrmute` link preference is ON,
+  take `--no-link`, and are carried by `snippet --edit`. Library: `transforms.set_assign`.
+- `set-comp` takes `--on`/`--off`, `--knee` (a whole number 0–5), `--det PEAK|RMS` and
+  `--hold` (0.02–2000 ms); `set-gate` takes `--on`/`--off` and `--hold`. Library:
+  `channelfx.set_gate` takes `on`; `set_comp` refuses a knee that is not a whole number
+  (`2.0`, `True`).
+- A band plan's `comp` takes `on`, `knee`, `det` and `hold`, and its `gate` takes `on` and
+  `hold`. `on` is a JSON boolean and `knee` a JSON whole number; a plan that gives either
+  another type, or a `det` other than `"PEAK"` or `"RMS"`, is refused with nothing written.
+
+### Changed
+- Library: `groups.set_dca` and `groups.set_mute_group` mirror to a stereo-linked partner
+  while the `fdrmute` link preference is ON, unless `linked=False`, and return the strip
+  paths edited. They, `channelfx.set_comp` and `channelfx.set_gate` check every target
+  line before writing the first, so a refusal leaves the scene as it was. A band plan's
+  `dca` stays one-sided.
+- `fx-types CODE` ends the line of each parameter with a fixed set of values with `one of`
+  and its tokens as the desk writes them (`P1A`'s `Lo Freq`: `one of 20 30 60 100`);
+  every other line, and the listing of all types, is unchanged.
+- `fx-types --json` gives every parameter a `values` key: its token list, or `null` for a
+  parameter without a fixed set.
+
+### Fixed
+- Two more readers take a digit outside ASCII (`²`, `٣`, `３`) as a letter, as `x` is: an
+  output's present source, read when `set-output`, `snippet --edit` with a `set-output`,
+  or `band-setup` with an `output_patch` changes an output without naming a source, and an
+  FX source such as `MIX٣` in `iem-matrix` and the monitor mixes of `report`. Each command
+  now does for the three what it does for `x`. When an output changes without its source,
+  a present source that is no number, a sign included (`-1`, `+3`), stops the edit with
+  nothing written and `/outputs/main/01 field 1 holds 'x', not a number`, in place of
+  Python's `invalid literal for int()`; `٣` and `３` were read as `3`, and `-1` and `+3`
+  as numbers.
+
 ## [0.14.0] — 2026-12-14
 
 ### Changed
@@ -722,6 +762,7 @@ First release.
 - `docs/capabilities.md`, `format.md`, `console-behavior.md` (including how a file reaches
   the desk and what the desk snaps or rejects), `routing.md`, `stage-sidecar.md`.
 
+[0.15.0]: https://github.com/phierceweb/x32scene/compare/v0.14.0...v0.15.0
 [0.14.0]: https://github.com/phierceweb/x32scene/compare/v0.13.0...v0.14.0
 [0.13.0]: https://github.com/phierceweb/x32scene/compare/v0.12.0...v0.13.0
 [0.12.0]: https://github.com/phierceweb/x32scene/compare/v0.11.0...v0.12.0

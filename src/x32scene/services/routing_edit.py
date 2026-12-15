@@ -4,7 +4,7 @@ and tap, a card record track's source, and routing presets (`.rou`) out and in.
 
 from __future__ import annotations
 
-from ..model import HEADER_WIDTH, Scene, check_token
+from ..model import HEADER_WIDTH, Scene, check_token, field_int
 from ..tables import (
     AUX_BANK_USB, OUTPUT_BANKS, OUTPUT_POS, ROUTING_BLOCKS, SLOT_RETURNS, SOURCE_DOMAINS,
     decode_out_source, decode_source, decode_tap, routing_block_names, routing_vocab,
@@ -163,8 +163,9 @@ def set_output(scene: Scene, bank: str, n: int, *, src: str | int | None = None,
     if ln is None:
         raise KeyError(f"no /outputs/{bank}/{n:02d}")
     ln.require(nfields)
+    tap = encode_tap(src) if src is not None else field_int(ln, 1)
     if src is not None:
-        ln.args[0] = str(encode_tap(src))
+        ln.args[0] = str(tap)
     if pos is not None:
         if pos.upper() not in OUTPUT_POS:
             raise ValueError(f"tap point must be one of {', '.join(OUTPUT_POS)}, got {pos!r}")
@@ -174,7 +175,7 @@ def set_output(scene: Scene, bank: str, n: int, *, src: str | int | None = None,
             raise ValueError(f"{bank} outputs carry no polarity field")
         ln.args[2] = "ON" if invert else "OFF"
     ln.rebuild()
-    words = f"{decode_tap(int(ln.args[0]))} {ln.args[1]}"
+    words = f"{decode_tap(tap)} {ln.args[1]}"
     return words + (f" invert {ln.args[2].lower()}" if nfields >= 3 else "")
 
 

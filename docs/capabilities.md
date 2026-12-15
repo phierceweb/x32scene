@@ -49,7 +49,7 @@ what the desk does with them.
 | `iem-matrix` | every monitor mix at once, senders down, buses across; `--compare` shows before>after against another scene |
 | `record-map` | the USB card tracks a DAW receives, in order |
 | `fx` | the FX rack: type, source, every parameter by name |
-| `fx-types [CODE]` | every effect type the desk offers, where it may go, its parameters and default values |
+| `fx-types [CODE]` | every effect type the desk offers, where it may go, its parameters and default values, and the tokens of each parameter with a fixed set of values |
 | `dca` | DCA and mute-group membership |
 | `console` | the desk-wide settings in words: monitor and solo modes, talkback and its destinations, oscillator, USB recorder, automix, DP48, output delays, iQ speakers, the three user-assign layers decoded |
 | `explain` | all of the above in one readout, for troubleshooting |
@@ -79,6 +79,8 @@ mirror and take no `--no-link`. The rest address a slot, a channel, an output, a
 | Command | Sets |
 |---|---|
 | `rename`, `set-fader`, `set-mute`, `set-pan` | a strip's name, fader, mute, pan |
+| `set-dca STRIP DCA on\|off`, `set-mute-group STRIP GROUP on\|off` | a strip's membership of a DCA (1–8) or a mute group (1–6) |
+| `set-assign STRIP --lr on\|off` | whether a channel, aux-in, FX return or bus is assigned to the main LR bus |
 | `set-eq STRIP BAND`, `set-lowcut`, `set-comp`, `set-gate` | one EQ band, the low cut, the compressor, the gate, by parameter |
 | `set-fx SLOT` | an effect's type (parameters reset to the desk's own defaults), source, and parameters by name, formatted like the desk's token |
 | `set-input CH` | a channel's input source by name (`"aes50-a 3"`, `"card 7"`), through the slot the scene's input routing reads it on, or a slot number |

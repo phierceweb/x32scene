@@ -44,7 +44,8 @@ normal and mean your value was accepted:
   one. The same holds for every logarithmic effect parameter: a reverb decay of `2.10`
   loaded through X32-Edit came back `2.11`, a damping of `8k00` came back `8k34`. Channel
   processing snaps the same way: an EQ band at `200.0` came back `202.3`, a low cut at `80`
-  came back `79`, a compressor release of `120` came back `124`.
+  came back `79`, a compressor release of `120` came back `124`, a compressor hold of `50.0`
+  came back `50.2`.
 
 A value being valid means it survives as the nearest detent — not that it comes back
 character-identical. Do not treat a snapped frequency as a failed write.
@@ -243,6 +244,10 @@ Load buttons then push the values to the desk from there. Observed on a live con
   user-out slot, and `rec` and `aes` outputs re-pointed to Monitor R and Matrix 1. Every line
   took; three values came back on the desk's grid (EQ `200.0` as `202.3`, low cut `80` as
   `79`, compressor release `120` as `124`).
+- The same route carried a scene with one channel's DCA and mute-group bits, its
+  compressor's on switch, knee, detector and hold, its gate's on switch and hold, and its
+  LR assign: a full pull matched the file in every value. The same lines as a snippet,
+  and a second snippet setting each back, took over OSC line for line.
 - Library → Routing → Import + Load of a routing preset that changes a CARD block, with
   only Channel In, AES50 Out and Card Out ticked in Recall Patching Scope, changed exactly
   `/config/routing/CARD`.

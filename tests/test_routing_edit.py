@@ -170,6 +170,21 @@ class OutputTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             RT.set_output(sc, "aux", 7, src="off")
 
+    def test_a_present_source_that_is_no_number_refuses_before_any_write(self):
+        sc = Scene.load(EXAMPLE)
+        sc.get("/outputs/main/01").set_arg(0, "x")
+        before = list(sc.get("/outputs/main/01").args)
+        with self.assertRaisesRegex(ValueError, "field 1 holds 'x', not a number"):
+            RT.set_output(sc, "main", 1, pos="PRE")
+        self.assertEqual(sc.get("/outputs/main/01").args, before)
+        RT.set_output(sc, "main", 1, src=3, pos="PRE")
+        self.assertEqual(sc.get("/outputs/main/01").args[:2], ["3", "PRE"])
+        for signed in ("-1", "+3"):
+            sc.get("/outputs/main/01").set_arg(0, signed)
+            with self.assertRaises(ValueError) as caught:
+                RT.set_output(sc, "main", 1, pos="PRE")
+            self.assertIn(f"holds '{signed}', not a number", str(caught.exception))
+
 
 class RoutingPresetTest(unittest.TestCase):
     def test_extract_matches_the_fixture(self):

@@ -50,7 +50,7 @@ def fx_fed_buses(scene: Scene) -> set[int]:
     for ln in scene.find("/fx/"):
         if ln.path.endswith("/source"):
             for tok in ln.args:
-                m = re.match(r"^MIX(\d+)$", tok)
+                m = re.match(r"^MIX(\d+)$", tok, re.ASCII)
                 if m:
                     out.add(int(m.group(1)))
     return out

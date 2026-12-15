@@ -19,7 +19,7 @@ from .services.meters import Peaks, fmt_db, slot_names, to_db
 from .services.snippets import Snippet
 from .services.watch import Changed, Summary
 from .tables import ROUTING_BLOCKS, SOURCE_DOMAINS, decode_tap, routing_block_names, routing_vocab
-from .tables_fx import FX_SIDE_RACK_TYPES, FX_TYPES, decode_fx
+from .tables_fx import FX_ENUM_VALUES, FX_SIDE_RACK_TYPES, FX_TYPES, decode_fx
 
 
 def cmd_fx_types(code: str | None) -> None:
@@ -33,8 +33,10 @@ def cmd_fx_types(code: str | None) -> None:
         raise InvalidInputError(f"unknown FX type {code!r}")
     rack = "1-8" if code in FX_SIDE_RACK_TYPES else "1-4"
     print(f"{code}  {decode_fx(code)}  (slots {rack})")
+    fixed = FX_ENUM_VALUES.get(code, {})
     for i, (name, tok) in enumerate(zip(_fx.param_names(code), _fx.fx_defaults(code), strict=False), start=1):
-        print(f"  {i:2}  {name:22} default {tok}")
+        values = f"  one of {' '.join(fixed[name])}" if name in fixed else ""
+        print(f"  {i:2}  {name:22} default {tok}{values}")
 
 
 def cmd_vocab(what: str, key: str | None) -> None:

@@ -29,9 +29,10 @@ BOOL_KEYS = frozenset({"phantom", "mute", "invert", "on"})
 NESTED = [
     ("channels.1.eq.1.{k}", ("type", "freq", "gain", "q"),
      lambda k, v: {"channels": {"1": {"eq": {"1": {k: v}}}}}),
-    ("channels.1.comp.{k}", ("thr", "ratio", "makeup", "attack", "release"),
+    ("channels.1.comp.{k}", ("thr", "ratio", "makeup", "attack", "release", "knee", "det",
+                             "hold"),
      lambda k, v: {"channels": {"1": {"comp": {k: v}}}}),
-    ("channels.1.gate.{k}", ("thr", "range", "attack", "release"),
+    ("channels.1.gate.{k}", ("thr", "range", "attack", "release", "hold"),
      lambda k, v: {"channels": {"1": {"gate": {k: v}}}}),
     ("channels.1.lowcut.freq", ("freq",),
      lambda k, v: {"channels": {"1": {"lowcut": {k: v}}}}),

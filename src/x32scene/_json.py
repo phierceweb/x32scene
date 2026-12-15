@@ -23,7 +23,7 @@ from .services.load import LoadResult
 from .services.preflight import Finding
 from .services import preset_library as _presetlib
 from .tables import ROUTING_BLOCKS, SOURCE_DOMAINS, decode_tap, routing_block_names, routing_vocab
-from .tables_fx import FX_DISPLAY_TYPE, FX_SIDE_RACK_TYPES, FX_TYPES, decode_fx
+from .tables_fx import FX_DISPLAY_TYPE, FX_ENUM_VALUES, FX_SIDE_RACK_TYPES, FX_TYPES, decode_fx
 from .services.show import Show
 from .services.snippets import Snippet
 from .services.watch import Changed, Summary
@@ -144,7 +144,10 @@ def fx_types_doc(code: str | None) -> dict:
     return {"types": [{"code": c, "name": decode_fx(c),
                        "slots": "1-8" if c in FX_SIDE_RACK_TYPES else "1-4",
                        "display_type": FX_DISPLAY_TYPE[c],
-                       "params": [{"name": n, "default": d} for n, d in
+                       "params": [{"name": n, "default": d,
+                                   "values": list(FX_ENUM_VALUES[c][n])
+                                   if n in FX_ENUM_VALUES.get(c, {}) else None}
+                                  for n, d in
                                   zip(_fx.param_names(c), _fx.fx_defaults(c), strict=False)]}
                       for c in codes if c in FX_TYPES]}
 

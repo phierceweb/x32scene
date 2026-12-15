@@ -90,7 +90,8 @@ One concern per module. The ones a script reaches for first:
 
 | Module | Does |
 |---|---|
-| `transforms` | names, faders, mutes, pan, head amps, output taps |
+| `transforms` | names, faders, mutes, pan, LR assign, head amps, output taps |
+| `groups` | DCA and mute-group membership: `dca_members(sc)`, `mute_members(sc)` and `dca_names(sc)` read it; `set_dca(sc, strip, dca, on, linked=None)` and `set_mute_group(sc, strip, group, on, linked=None)` set it, mirrored to a stereo-linked partner while the `fdrmute` link preference is ON, and return the strip paths edited |
 | `stagebox` | channels moved onto AES50 stage-box inputs, head amps travelling with them |
 | `channelfx` | EQ bands, low cut, compressor, gate — the per-strip processing |
 | `routing`, `routing_out`, `routing_edit` | resolve a channel to its source through the bank `/config/routing` selects (`input_bank(sc)`, `IN` or `PLAY`; `bank=` on `unwritten_in_block`, `uin_in_index` and `resolve_in_slot_number` reads the other) and the record map; the outputs a bus feeds, the jack and the AES50 or card destination carrying a main output, and every destination a user-out slot feeds (`user_out_readers`); set inputs, outputs, routing banks and a card record track's source (`set_record`, `record_slot`, `encode_out_source`, `record_row`) |

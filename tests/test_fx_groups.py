@@ -183,8 +183,7 @@ class GroupsTest(unittest.TestCase):
         self.assertIn("/ch/01", G.dca_members(self.sc)[5])
 
     def test_mute_members_includes_non_channel_strips(self):
-        # the fixture puts /auxin/05-06 in mute group 5 and /fxrtn/01-02 in group 6:
-        # a channels-only scan reports group 6 as unused, which is factually wrong
+        # the fixture puts /auxin/05-06 in mute group 5 and every FX return in group 6
         m = G.mute_members(self.sc)
         self.assertEqual(m[5], ["/ch/31", "/ch/32", "/auxin/05", "/auxin/06"])
         self.assertEqual(m[6], [f"/fxrtn/{n:02d}" for n in range(1, 9)])
@@ -207,7 +206,7 @@ class GroupsTest(unittest.TestCase):
         base = Scene.load(EXAMPLE)
         G.set_dca(self.sc, "/fxrtn/01", 5, on=True)
         changed = {c.path for c in diff(base, self.sc)}
-        self.assertEqual(changed, {"/fxrtn/01/grp"})
+        self.assertEqual(changed, {"/fxrtn/01/grp", "/fxrtn/02/grp"})   # a linked pair
         self.assertIn("/fxrtn/01", G.dca_members(self.sc)[5])
 
 

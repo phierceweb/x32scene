@@ -71,7 +71,7 @@ A flag that falls back to a variable names it in `--help`; `LOG_FILE` and
 | `iem-matrix SCENE` | every monitor mix, senders down, buses across | `--buses 1,3,9`, `--all` (silent strips too), `--compare OTHER` (before>after), `--json` |
 | `record-map SCENE` | the USB card tracks a DAW receives | `--json` |
 | `fx SCENE` | the FX rack, parameters by name | `--json` |
-| `fx-types [CODE]` | every effect type, where it may go, its parameters with default tokens | `--json` |
+| `fx-types [CODE]` | every effect type, where it may go, its parameters with default tokens; with CODE, a parameter with a fixed set of values also lists them (`one of 20 30 60 100`) | `--json` (each parameter's `values`: its token list, or null for a parameter without a fixed set) |
 | `dca SCENE` | DCA and mute-group membership | `--json` |
 | `console SCENE` | monitor, talkback, oscillator, recorder, automix, DP48, delays, iQ, user assign | `--json` |
 | `explain SCENE` | every readout at once | `--json` (`title`, then `inputs`, `buses`, `outputs` (every bank), `record_map`, `fx`, `groups`, each that command's own `--json` document) |
@@ -91,8 +91,9 @@ A flag that falls back to a variable names it in `--help`; `LOG_FILE` and
 
 ## Editing one thing
 
-The six strip editors — `set-fader`, `set-mute`, `set-eq`, `set-lowcut`, `set-comp`,
-`set-gate` — mirror to the partner of a stereo-linked pair unless `--no-link`. `rename`
+The nine strip editors — `set-fader`, `set-mute`, `set-dca`, `set-mute-group`,
+`set-assign`, `set-eq`, `set-lowcut`, `set-comp`, `set-gate` — mirror to the partner of a
+stereo-linked pair unless `--no-link`. `rename`
 and `set-pan` never mirror: a linked pair's names and pans are individually
 meaningful. `set-fx`, `set-input`, `move-inputs`, `set-output`, `set-record` and `set-routing`
 address a slot, a channel, an output, a record track or a bank rather than a strip, and take
@@ -106,11 +107,14 @@ channel strips.
 | `rename SCENE STRIP NAME -o OUT` | | |
 | `set-fader SCENE STRIP LEVEL -o OUT` | dB, or `oo` / `-oo` for −∞ | `--no-link` |
 | `set-mute SCENE STRIP on\|off -o OUT` | `on` = muted | `--no-link` |
+| `set-dca SCENE STRIP DCA on\|off -o OUT` | DCA 1–8; `on` adds the strip to it, `off` takes it out. STRIP is any strip with a `/grp` line: a channel, `/auxin/NN`, `/fxrtn/NN`, `/bus/NN`, `/mtx/NN`, `/main/st` or `/main/m`. Mirrors under the `fdrmute` link preference. Exit 1 with nothing written for a DCA outside 1–8, a strip with no `/grp` line, or a mask on either side of a pair that is not one. Carried by `snippet --edit` | `--no-link` |
+| `set-mute-group SCENE STRIP GROUP on\|off -o OUT` | mute group 1–6, otherwise as `set-dca` | `--no-link` |
 | `set-pan SCENE STRIP PAN -o OUT` | −100 (L) … +100 (R) | |
+| `set-assign SCENE STRIP -o OUT` | the strip's LR assign: STRIP is a channel 1–32, `/auxin/NN`, `/fxrtn/NN` or `/bus/NN`, the strips whose `/mix` line has six fields. Mirrors under the `fdrmute` link preference. Exit 1 with nothing written for a matrix, `/main/st`, `/main/m` or a DCA (`has no LR assign`), a `/mix` line of fewer than six fields on either side of a pair, or no `--lr`. Carried by `snippet --edit` | `--lr on\|off` (either case), `--no-link` |
 | `set-eq SCENE STRIP BAND -o OUT` | | `--type`, `--freq`, `--gain`, `--q`, `--no-link` |
 | `set-lowcut SCENE STRIP -o OUT` | | `--on` / `--off`, `--freq`, `--no-link` |
-| `set-comp SCENE STRIP -o OUT` | | `--thr`, `--ratio`, `--makeup`, `--attack`, `--release`, `--no-link` |
-| `set-gate SCENE STRIP -o OUT` | | `--thr`, `--range`, `--attack`, `--release`, `--no-link` |
+| `set-comp SCENE STRIP -o OUT` | | `--thr`, `--ratio`, `--makeup`, `--attack`, `--release`, `--on` / `--off`, `--knee` (a whole number 0–5), `--det PEAK\|RMS` (either case), `--hold` (0.02–2000 ms), `--no-link` |
+| `set-gate SCENE STRIP -o OUT` | | `--thr`, `--range`, `--attack`, `--release`, `--on` / `--off`, `--hold` (0.02–2000 ms), `--no-link` |
 | `set-fx SCENE SLOT -o OUT` | | `--type CODE` (parameters reset to the desk's defaults), `--source L[,R]` (`INS`, `MIX1`…`MIX16`, `M/C`; slots 1–4), `--set NAME=VALUE` (repeatable; a number parameter takes a number, or the desk's `k` notation such as `7k2`, and is written in its default's format; anything else, `8k` and `7.2k` included, exits 1 with nothing written, naming the parameter, as does a `GEQ`/`GEQ2` band or master outside −15…15 dB; a parameter with a fixed set of values, such as `ON`, `SER` or `1/2`, takes one of its tokens as the desk writes it, after trimming whitespace around the value, and anything else (`on`, `2.0` for `2`, `12000` for `12k`) exits 1 with nothing written, naming the set; no other type's values are range-checked) |
 | `set-input SCENE CH SOURCE -o OUT` | the channel's source slot: a source name (`"local 5"`, `"aes50-a 3"`, `"aes50-b 12"`, `"card 7"`, `"aux 2"`, or the label `inputs` prints, such as `"AES50-A input 3"`) is written as the channel's own slot when that already reads it, else the lowest slot whose block in the bank `/config/routing` selects (`IN`, or `PLAY` under `PLAY`) reads it; `off`, a slot `inputs` names (`"USB player L"`, `"FX 1L"`, `"Bus 4"`) or a bare 0–64 as that slot. Prints `chNN source -> slot S (SOURCE)`, with a note whenever `/config/routing` is `PLAY`, since the slot's source is then read through the PLAY bank. Exit 1 with nothing written for a source no slot of that bank reads, naming the bank, and saying so when that bank's line is missing or short of its five blocks | |
 | `move-inputs SCENE CH:IN… --to A\|B -o OUT` | each channel 1–32 onto stage-box input 1–48 of that AES50 port, through its user-in slot; head-amp gain and phantom travel with it. All-or-nothing, exit 1 with nothing written: refused are a channel listed twice, two channels onto one input, a channel that is direct-routed, OFF or on the aux bank, a channel whose block in the bank `/config/routing` selects holds a token the console does not write there, a routing line in either bank that does not carry its five blocks, or a missing live-bank line, a user-in slot another channel or aux-in also reads through either bank (the user patch serves `IN` and `PLAY` alike; a reader only through the other bank is named with that bank), and (unless `--no-gain`) an input a channel or aux-in still reads through either bank once the batch is applied (a channel moved in the batch still counts for a reading the move does not rewrite, such as a direct block in the other bank; a strip reading the input by different routes in the two banks is marked `both banks`; the hint to move it too comes only when moving it would end every such reading, from a channel slot no other strip shares). A move onto the input the channel already reads changes nothing and is reported as unchanged | `--to` (required, no default; either case), `--no-gain` (leave the new inputs' head amps as they are) |

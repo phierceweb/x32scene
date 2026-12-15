@@ -1,6 +1,6 @@
 """The processing, FX and output-patch sections of a band-setup plan: validate, apply,
 and name every path each is allowed to touch. ``band_swap`` owns the stage order
-and the verify step; this module keeps those two files under the size guard."""
+and the verify step."""
 
 from __future__ import annotations
 
@@ -17,8 +17,8 @@ from ..tables_fx import FX_SIDE_RACK_TYPES, FX_TYPES
 
 CHANNEL_PROC_KEYS = {"eq", "comp", "gate", "lowcut", "pan", "source"}
 _EQ_KEYS = {"type", "freq", "gain", "q"}
-_COMP_KEYS = {"thr", "ratio", "makeup", "attack", "release"}
-_GATE_KEYS = {"thr", "range", "attack", "release"}
+_COMP_KEYS = {"thr", "ratio", "makeup", "attack", "release", "on", "knee", "det", "hold"}
+_GATE_KEYS = {"thr", "range", "attack", "release", "on", "hold"}
 _LOWCUT_KEYS = {"on", "freq"}
 FX_KEYS = {"type", "source", "params", "preset"}
 OUTPUT_KEYS = {"src", "pos", "invert"}
@@ -69,6 +69,22 @@ def _read(plan: dict, rel: str) -> str:
 
 
 # ---- validation --------------------------------------------------------------------
+def _check_dyn(w: str, k: str, v: object) -> None:
+    if k == "ratio":
+        return
+    if k == "on":
+        if not isinstance(v, bool):
+            raise ValueError(f"{w} must be true or false, got {v!r}")
+    elif k == "knee":
+        if isinstance(v, bool) or not isinstance(v, int):
+            raise ValueError(f"{w} must be a whole number 0-5, got {v!r}")
+    elif k == "det":
+        if v not in _cfx.COMP_DETECTORS:
+            raise ValueError(f"{w} must be one of {', '.join(_cfx.COMP_DETECTORS)}, got {v!r}")
+    elif not _num(v):
+        raise ValueError(f"{w} must be a number, got {v!r}")
+
+
 def validate_channel_proc(ch: int, spec: dict) -> None:
     w = f"channel {ch}"
     for band_s, band in _obj(f"{w}: eq", spec.get("eq", {})).items():
@@ -78,16 +94,11 @@ def validate_channel_proc(ch: int, spec: dict) -> None:
         for k in ("freq", "gain", "q"):
             if k in band and not _num(band[k]):
                 raise ValueError(f"{w}: eq {band_s}: {k} must be a number, got {band[k]!r}")
-    if "comp" in spec:
-        _only(f"{w}: comp", _obj(f"{w}: comp", spec["comp"]), _COMP_KEYS)
-        for k, v in spec["comp"].items():
-            if k != "ratio" and not _num(v):
-                raise ValueError(f"{w}: comp: {k} must be a number, got {v!r}")
-    if "gate" in spec:
-        _only(f"{w}: gate", _obj(f"{w}: gate", spec["gate"]), _GATE_KEYS)
-        for k, v in spec["gate"].items():
-            if not _num(v):
-                raise ValueError(f"{w}: gate: {k} must be a number, got {v!r}")
+    for section, keys in (("comp", _COMP_KEYS), ("gate", _GATE_KEYS)):
+        if section in spec:
+            _only(f"{w}: {section}", _obj(f"{w}: {section}", spec[section]), keys)
+            for k, v in spec[section].items():
+                _check_dyn(f"{w}: {section}: {k}", k, v)
     if "lowcut" in spec:
         _only(f"{w}: lowcut", _obj(f"{w}: lowcut", spec["lowcut"]), _LOWCUT_KEYS)
         if "on" in spec["lowcut"] and not isinstance(spec["lowcut"]["on"], bool):
@@ -195,11 +206,13 @@ def apply_channel_proc(scene: Scene, ch: int, spec: dict) -> None:
     if "comp" in spec:
         c = spec["comp"]
         _cfx.set_comp(scene, ch, thr=c.get("thr"), ratio=c.get("ratio"), makeup=c.get("makeup"),
-                      attack=c.get("attack"), release=c.get("release"), linked=False)
+                      attack=c.get("attack"), release=c.get("release"), on=c.get("on"),
+                      knee=c.get("knee"), det=c.get("det"), hold=c.get("hold"), linked=False)
     if "gate" in spec:
         g = spec["gate"]
         _cfx.set_gate(scene, ch, thr=g.get("thr"), rng=g.get("range"), attack=g.get("attack"),
-                      release=g.get("release"), linked=False)
+                      release=g.get("release"), on=g.get("on"), hold=g.get("hold"),
+                      linked=False)
 
 
 def apply_fx(scene: Scene, plan: dict) -> None:

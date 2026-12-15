@@ -48,6 +48,13 @@ class ColumnsTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             M.monitor_buses(self.sc, [17])
 
+    def test_an_fx_source_digit_outside_ascii_is_no_bus(self):
+        def fed(*toks):
+            self.sc.get("/fx/1/source").set_arg(0, toks[0])
+            self.sc.get("/fx/1/source").set_arg(1, toks[1])
+            return M.fx_fed_buses(self.sc)
+        self.assertEqual(fed("MIX٣", "MIX４"), fed("MIXx", "MIXy"))
+
 
 class MatrixTest(unittest.TestCase):
     def setUp(self):

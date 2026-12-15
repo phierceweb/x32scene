@@ -12,6 +12,7 @@ from ._cli_sends import SEND_COMMANDS, send_tap_edit
 from .model import Scene
 from .services import channelfx as _cfx
 from .services import fx as _fx
+from .services import groups as G
 from .services import routing_edit as _rt
 from .services.routing import PLAY_NOTE, routing_switch
 from .services import transforms as T
@@ -22,9 +23,13 @@ def _mirrored(paths: list[str]) -> str:
     return f" (mirrored to {paths[1]})" if len(paths) > 1 else ""
 
 
+def _on(args) -> bool | None:
+    return True if args.on else (False if args.off else None)
+
+
 def require_a_knob(args) -> None:
-    """Refuse a zero-flag edit — args.knobs (flag -> dest) is declared per editor in
-    _parsers.py. `is` checks: 0.0 == False, and a zero-valued knob is a real edit."""
+    """Refuse a zero-flag edit — args.knobs (flag -> dest) is declared per editor in the
+    `_parsers*` modules. `is` checks: 0.0 == False, and a zero-valued knob is a real edit."""
     if all(getattr(args, dest) is None or getattr(args, dest) is False
            or getattr(args, dest) == [] for dest in args.knobs.values()):
         raise InvalidInputError(
@@ -32,25 +37,28 @@ def require_a_knob(args) -> None:
 
 
 IN_PLACE = frozenset({"set-comp", "set-gate", "set-lowcut", "set-eq", "set-fader",
-                      "set-mute", "set-pan", "rename", "apply-preset", "set-fx", "apply-fx",
+                      "set-mute", "set-dca", "set-mute-group", "set-pan", "set-assign",
+                      "rename", "apply-preset", "set-fx", "apply-fx",
                       "set-routing", "set-input", "set-output", "apply-routing"}) | SEND_COMMANDS | RECORD_COMMANDS
 
 
 def apply_edit(sc: Scene, args) -> str:
     """Apply one IN_PLACE edit command to ``sc`` and say what changed."""
     linked = False if getattr(args, "no_link", False) else None
-    if args.cmd in ("set-comp", "set-gate", "set-lowcut", "set-eq", "set-fx", "set-output"):
+    if args.cmd in ("set-comp", "set-gate", "set-lowcut", "set-eq", "set-fx", "set-output",
+                    "set-assign"):
         require_a_knob(args)
     if args.cmd == "set-comp":
         edited = _cfx.set_comp(sc, args.strip, thr=args.thr, ratio=args.ratio,
                                makeup=args.makeup, attack=args.attack,
-                               release=args.release, linked=linked)
+                               release=args.release, on=_on(args), knee=args.knee,
+                               det=args.det, hold=args.hold, linked=linked)
     elif args.cmd == "set-gate":
         edited = _cfx.set_gate(sc, args.strip, thr=args.thr, rng=args.rng,
-                               attack=args.attack, release=args.release, linked=linked)
+                               attack=args.attack, release=args.release, on=_on(args),
+                               hold=args.hold, linked=linked)
     elif args.cmd == "set-lowcut":
-        on = True if args.on else (False if args.off else None)
-        edited = _cfx.set_lowcut(sc, args.strip, on=on, freq=args.freq, linked=linked)
+        edited = _cfx.set_lowcut(sc, args.strip, on=_on(args), freq=args.freq, linked=linked)
     elif args.cmd == "set-eq":
         edited = _cfx.set_eq_band(sc, args.strip, args.band, type=args.type, freq=args.freq,
                                   gain=args.gain, q=args.q, linked=linked)
@@ -59,8 +67,18 @@ def apply_edit(sc: Scene, args) -> str:
         edited = T.set_fader(sc, args.strip, T.parse_level(args.level), linked=linked)
     elif args.cmd == "set-mute":
         edited = T.set_mute(sc, args.strip, args.state == "on", linked=linked)
+    elif args.cmd == "set-dca":
+        edited = G.set_dca(sc, args.strip, args.group, args.state == "on", linked=linked)
+        return f"{edited[0]} DCA {args.group} {args.state}{_mirrored(edited)}"
+    elif args.cmd == "set-mute-group":
+        edited = G.set_mute_group(sc, args.strip, args.group, args.state == "on",
+                                  linked=linked)
+        return f"{edited[0]} mute group {args.group} {args.state}{_mirrored(edited)}"
     elif args.cmd == "set-pan":
         edited = T.set_pan(sc, args.strip, args.pan)
+    elif args.cmd == "set-assign":
+        lr = None if args.lr is None else args.lr == "on"
+        edited = T.set_assign(sc, args.strip, lr=lr, linked=linked)
     elif args.cmd == "rename":
         edited = T.rename_strip(sc, args.strip, args.name)
     elif args.cmd == "apply-preset":

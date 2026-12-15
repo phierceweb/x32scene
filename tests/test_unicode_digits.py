@@ -1,7 +1,6 @@
 """A digit outside ASCII (``²``, ``٣``, ``３``) is read exactly as a letter (``x``) is wherever
-CHANGELOG_SAYS names: same exit, same messages and the same written file, with the token
-swapped; a number-only argument still reads ``３`` as ``3``. The two exceptions are in
-test_unicode_digit_exceptions."""
+CHANGELOG_SAYS and CHANGELOG_0_15 name: same exit, same messages and the same written file,
+with the token swapped; a number-only argument still reads ``３`` as ``3``."""
 
 import argparse
 import contextlib
@@ -20,6 +19,7 @@ from tests.test_slot_tokens import changelog_says
 
 X = "x"
 DIGITS = ("²", "٣", "３")   # isdigit() takes all three; int() takes the last two
+NEXT = {"x": "y", "²": "³", "٣": "٤", "３": "４"}
 CHANGELOG_SAYS = (
     "A digit outside ASCII (`²`, `٣`, `３`) is read as a letter, as `x` is, in a scene's "
     "routing token, user-control code, or output, key, oscillator or FX source, a show's cue "
@@ -34,6 +34,17 @@ CHANGELOG_SAYS = (
     "in `iem-matrix` and the monitor mixes of `report`. A number typed where only a number "
     "fits is read as before, so `iem`'s BUS, `set-fx`'s SLOT and `swap-strips`'s channels "
     "still take `３` as `3`.")
+
+CHANGELOG_0_15 = (
+    "Two more readers take a digit outside ASCII (`²`, `٣`, `３`) as a letter, as `x` is: an "
+    "output's present source, read when `set-output`, `snippet --edit` with a `set-output`, "
+    "or `band-setup` with an `output_patch` changes an output without naming a source, and an "
+    "FX source such as `MIX٣` in `iem-matrix` and the monitor mixes of `report`. Each command "
+    "now does for the three what it does for `x`. When an output changes without its source, "
+    "a present source that is no number, a sign included (`-1`, `+3`), stops the edit with "
+    "nothing written and `/outputs/main/01 field 1 holds 'x', not a number`, in place of "
+    "Python's `invalid literal for int()`; `٣` and `３` were read as `3`, and `-1` and `+3` "
+    "as numbers.")
 
 
 def _run(argv: list[str], out: str | None) -> tuple:
@@ -53,26 +64,37 @@ def _run(argv: list[str], out: str | None) -> tuple:
 
 
 def _swap(result: tuple, tok: str) -> tuple:
-    escaped = json.dumps(tok)[1:-1]
-    return tuple(v.replace(tok, X).replace(escaped, X) if isinstance(v, str) else v
-                 for v in result)
+    def back(v: str) -> str:
+        for old, new in ((tok, X), (NEXT[tok], NEXT[X])):
+            v = v.replace(old, new).replace(json.dumps(old)[1:-1], new)
+        return v
+    return tuple(back(v) if isinstance(v, str) else v for v in result)
 
 
 class FileTokenTest(unittest.TestCase):
     def _same(self, fixture: str, path: str, field: int, commands, *, fmt: str = "{}") -> None:
+        self._same_edits(fixture, [(path, field, fmt, False)], commands)
+
+    def _same_edits(self, fixture: str, edits, commands) -> dict:
+        """``edits`` are (path, field, fmt, second); a second edit takes the token's
+        successor. Returns {token: [result per command]}."""
         ext = os.path.splitext(fixture)[1]
         with tempfile.TemporaryDirectory() as t:
             v, out = os.path.join(t, "v" + ext), os.path.join(t, "o.scn")
             results = {}
             for tok in (X, *DIGITS):
+                text = _read(fixture)
+                for path, field, fmt, second in edits:
+                    text = damaged(text, path, field, fmt.format(NEXT[tok] if second else tok))
                 with open(v, "w", encoding="utf-8", newline="\n") as fh:
-                    fh.write(damaged(_read(fixture), path, field, fmt.format(tok)))
+                    fh.write(text)
                 results[tok] = [_run(argv, out) for argv in commands(v, out, t)]
             for tok in DIGITS:
                 for argv, want, got in zip(commands(v, out, t), results[X], results[tok],
                                            strict=True):
-                    with self.subTest(path=path, field=field, cmd=argv[0], tok=tok):
+                    with self.subTest(edits=edits, cmd=argv[0], tok=tok):
                         self.assertEqual(_swap(got, tok), want)
+        return results
 
     def test_routing_blocks(self):
         def cmds(v, out, t):
@@ -112,8 +134,40 @@ class FileTokenTest(unittest.TestCase):
                 ["reorder-strips", v, "1:3", "3:1", "-o", out, "--force"]])
 
     def test_fx_send_source(self):
-        self._same("example.scn", "/fx/1/source", 1, lambda v, out, t: [
-            ["buses", v], ["buses", v, "--json"], ["report", v], ["explain", v]], fmt="MIX{}")
+        def cmds(v, out, t):
+            return [["buses", v], ["buses", v, "--json"], ["report", v], ["explain", v],
+                    ["iem-matrix", v], ["iem-matrix", v, "--all"], ["iem-matrix", v, "--json"]]
+        self._same("example.scn", "/fx/1/source", 1, cmds, fmt="MIX{}")
+        self._same_edits("example.scn", [("/fx/1/source", 1, "MIX{}", False),
+                                         ("/fx/1/source", 2, "MIX{}", True)], cmds)
+
+    def test_an_output_changed_without_its_source(self):
+        def cmds(v, out, t):
+            plan = os.path.join(t, "plan.json")
+            with open(plan, "w", encoding="utf-8") as fh:
+                json.dump({"output_patch": {bank: {"1": {"pos": "PRE"}}}}, fh)
+            pos = "POST" if bank == "p16" else "PRE"  # p16/01 is PRE already
+            return [["set-output", v, bank, "1", "--pos", "PRE", "-o", out, "--force"],
+                    *([["set-output", v, bank, "1", "--invert", "on", "-o", out, "--force"],
+                       ["snippet", v, "--edit", f"set-output {bank} 1 --pos {pos}",
+                        "-o", out, "--force"]]
+                      if bank != "rec" else []),
+                    ["band-setup", v, plan, "-o", out, "--force"]]
+        for bank in ("main", "aux", "p16", "aes", "rec"):
+            runs = self._same_edits("example.scn", [(f"/outputs/{bank}/01", 1, "{}", False)],
+                                    cmds)
+            with tempfile.TemporaryDirectory() as t:
+                out = os.path.join(t, "o.scn")
+                for argv, (rc, _, err, written) in zip(cmds(EXAMPLE, out, t), runs[X],
+                                                       strict=True):
+                    with self.subTest(bank=bank, cmd=argv[0]):
+                        self.assertNotEqual(rc, 0)
+                        self.assertIsNone(written)
+                        self.assertIn("field 1 holds 'x', not a number", err)
+                        self.assertNotIn("invalid literal", err)
+                        ok = _run(argv, out)
+                        self.assertEqual(ok[0], 0, ok[2])
+                        self.assertIsNotNone(ok[3])
 
     def test_user_control_codes(self):
         def cmds(v, out, t):
@@ -190,6 +244,7 @@ class TypedArgumentTest(unittest.TestCase):
 class NumberOnlyArgumentTest(unittest.TestCase):
     def test_the_changelog_states_the_rule(self):
         self.assertTrue(changelog_says(CHANGELOG_SAYS), CHANGELOG_SAYS)
+        self.assertTrue(changelog_says(CHANGELOG_0_15), CHANGELOG_0_15)
 
     def test_a_number_only_argument_reads_a_wide_digit_as_its_value(self):
         """Number-only: its type takes ``3`` and refuses ``x``."""

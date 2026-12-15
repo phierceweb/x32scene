@@ -171,90 +171,97 @@ def set_comp(scene: Scene, strip: int | str, *, thr: float | None = None, ratio:
              hold: float | None = None, release: float | None = None,
              mix: int | None = None, on: bool | None = None, det: str | None = None,
              linked: bool | None = None) -> list[str]:
-    """Edit a compressor (/dyn) on any strip that has one. ratio is an enum string. On a
-    stereo-linked pair with dynamics link on, mirrors to the partner strip unless
-    linked=False."""
-    paths = link_targets(scene, strip, "dyn", linked)
-    for path in paths:
-        _set_comp_one(scene, path, thr=thr, ratio=ratio, knee=knee, makeup=makeup,
-                      attack=attack, hold=hold, release=release, mix=mix, on=on, det=det)
-    return paths
-
-
-def _set_comp_one(scene: Scene, path: str, *, thr: float | None, ratio: str | None,
-                  knee: int | None, makeup: float | None, attack: float | None,
-                  hold: float | None, release: float | None, mix: int | None,
-                  on: bool | None, det: str | None) -> None:
-    ln = _line(scene, f"{path}/dyn")
+    """Edit a compressor (/dyn) on any strip that has one. ratio is an enum string; knee a
+    whole number 0-5. On a stereo-linked pair with dynamics link on, mirrors to the partner
+    strip unless linked=False. Every value and line is checked before the first write."""
+    tokens: dict[int, str] = {}
     if on is not None:
-        ln.set_arg(0, "ON" if on else "OFF")
+        tokens[0] = "ON" if on else "OFF"
     if det is not None:
         if det not in COMP_DETECTORS:
             raise ValueError(f"detector {det!r} not in {COMP_DETECTORS}")
-        ln.set_arg(2, det)
+        tokens[2] = det
     if thr is not None:
         _rng("thr", thr, -60, 0)
-        ln.set_arg(4, f"{thr:.1f}")
+        tokens[4] = f"{thr:.1f}"
     if ratio is not None:
         ratio = COMP_RATIO_ALIASES.get(ratio, ratio)
         if ratio not in COMP_RATIOS:
             raise ValueError(f"ratio {ratio!r} not in {COMP_RATIOS}")
-        ln.set_arg(5, ratio)
+        tokens[5] = ratio
     if knee is not None:
-        _rng("knee", knee, 0, 5)
-        ln.set_arg(6, str(knee))
+        if isinstance(knee, bool) or not isinstance(knee, int) or not 0 <= knee <= 5:
+            raise ValueError(f"knee must be a whole number 0-5, got {knee!r}")
+        tokens[6] = str(knee)
     if makeup is not None:
         _rng("makeup", makeup, 0, 24)
-        ln.set_arg(7, _fmt_3sig(makeup))
+        tokens[7] = _fmt_3sig(makeup)
     if attack is not None:
         _rng("attack", attack, 0, 120)
-        ln.set_arg(8, f"{attack:g}")
+        tokens[8] = f"{attack:g}"
     if hold is not None:
         _rng("hold", hold, 0.02, 2000)
-        ln.set_arg(9, _fmt_3sig(hold))
+        tokens[9] = _fmt_3sig(hold)
     if release is not None:
         _rng("release", release, 5, 4000)
-        ln.set_arg(10, f"{release:g}")
+        tokens[10] = f"{release:g}"
     if mix is not None:
         _rng("mix", mix, 0, 100)
-        # /mtx and /main dyn lines omit keysrc, putting mix one index earlier
-        ln.set_arg(13 if len(ln.args) >= 15 else 12, str(mix))
+    paths = link_targets(scene, strip, "dyn", linked)
+    lines = [_line(scene, f"{path}/dyn") for path in paths]
+    edits = []
+    for ln in lines:
+        line_tokens = dict(tokens)
+        if mix is not None:
+            # /mtx and /main dyn lines omit keysrc, putting mix one index earlier
+            line_tokens[13 if len(ln.args) >= 15 else 12] = str(mix)
+        if line_tokens:
+            ln.require(max(line_tokens) + 1)
+        edits.append((ln, line_tokens))
+    _write(edits)
+    return paths
+
+
+def _write(edits: list) -> None:
+    for ln, line_tokens in edits:
+        for i, token in line_tokens.items():
+            ln.set_arg(i, token)
 
 
 # ---- Gate -------------------------------------------------------------------
 def set_gate(scene: Scene, strip: int | str, *, mode: str | None = None, thr: float | None = None,
              rng: float | None = None, attack: float | None = None, hold: float | None = None,
-             release: float | None = None, linked: bool | None = None) -> list[str]:
-    """Edit a gate (/gate). rng = gate depth in dB. Channels/auxin only (buses have no
-    gate). On a stereo-linked pair with dynamics link on, mirrors to the partner strip
-    unless linked=False."""
-    paths = link_targets(scene, strip, "dyn", linked)
-    for path in paths:
-        _set_gate_one(scene, path, mode=mode, thr=thr, rng=rng, attack=attack, hold=hold,
-                      release=release)
-    return paths
-
-
-def _set_gate_one(scene: Scene, path: str, *, mode: str | None, thr: float | None,
-                  rng: float | None, attack: float | None, hold: float | None,
-                  release: float | None) -> None:
-    ln = _line(scene, f"{path}/gate")
+             release: float | None = None, on: bool | None = None,
+             linked: bool | None = None) -> list[str]:
+    """Edit a gate (/gate). rng = gate depth in dB. Channels only (no other strip
+    has one). On a stereo-linked pair with dynamics link on, mirrors to the partner strip
+    unless linked=False. Every value and line is checked before the first write."""
+    tokens: dict[int, str] = {}
+    if on is not None:
+        tokens[0] = "ON" if on else "OFF"
     if mode is not None:
         if mode not in GATE_MODES:
             raise ValueError(f"gate mode {mode!r} not in {GATE_MODES}")
-        ln.set_arg(1, mode)
+        tokens[1] = mode
     if thr is not None:
         _rng("thr", thr, -80, 0)
-        ln.set_arg(2, f"{thr:.1f}")
+        tokens[2] = f"{thr:.1f}"
     if rng is not None:
         _rng("range", rng, 3, 60)  # console minimum is 3 dB
-        ln.set_arg(3, f"{rng:.1f}")
+        tokens[3] = f"{rng:.1f}"
     if attack is not None:
         _rng("attack", attack, 0, 120)
-        ln.set_arg(4, f"{attack:g}")
+        tokens[4] = f"{attack:g}"
     if hold is not None:
         _rng("hold", hold, 0.02, 2000)
-        ln.set_arg(5, _fmt_3sig(hold))
+        tokens[5] = _fmt_3sig(hold)
     if release is not None:
         _rng("release", release, 5, 4000)
-        ln.set_arg(6, f"{release:g}")
+        tokens[6] = f"{release:g}"
+    paths = link_targets(scene, strip, "dyn", linked)
+    lines = [_line(scene, f"{path}/gate") for path in paths]
+    for ln in lines:
+        if tokens:
+            ln.require(max(tokens) + 1)
+    _write([(ln, tokens) for ln in lines])
+    return paths

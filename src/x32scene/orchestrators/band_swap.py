@@ -69,7 +69,7 @@ def apply_plan(scene: Scene, plan: dict) -> dict:
                 if ch in want:
                     raise KeyError(f"channel {ch} has no /grp line for DCA {d}")
                 continue
-            set_dca(scene, ch, d, ch in want)
+            set_dca(scene, ch, d, ch in want, linked=False)
     _sections_sends.apply_sends(scene, plan)
     for out_s, bus in sorted(plan.get("outputs", {}).items(), key=lambda kv: int(kv[0])):
         T.route_output_from_bus(scene, int(out_s), int(bus))

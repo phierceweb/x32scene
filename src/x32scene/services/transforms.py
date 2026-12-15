@@ -161,6 +161,27 @@ def set_pan(scene: Scene, strip: int | str, pan: int) -> list[str]:
     return [path]
 
 
+def set_assign(scene: Scene, strip: int | str, *, lr: bool | None = None,
+               linked: bool | None = None) -> list[str]:
+    """Assign a strip to the LR bus or take it off: field 3 of a six-field /mix line
+    (channel, aux-in, FX return, bus). On a stereo-linked pair with fader/mute link on,
+    mirrors to the partner unless linked=False; every line is checked before the first
+    write."""
+    paths = link_targets(scene, strip, "fdrmute", linked)
+    lines = []
+    for p in paths:
+        if p.startswith("/dca/"):
+            raise ValueError(f"{p} has no LR assign")
+        ln = _mix_line(scene, p)[1]
+        if len(ln.args) < 6:
+            raise ValueError(f"{p} has no LR assign")
+        lines.append(ln)
+    if lr is not None:
+        for ln in lines:
+            ln.set_arg(2, "ON" if lr else "OFF")
+    return paths
+
+
 # ---- output / IEM routing ---------------------------------------------------
 def set_output_tap(scene: Scene, out: int, tap: int) -> None:
     """Set the source tap of a main output (``/outputs/main/NN`` field 1). Outputs 9-16 are

@@ -1,6 +1,5 @@
 """argparse construction for the commands that edit or move a strip, move a preset around or move
-inputs to a stage box — presentation. One file per command family, as _parsers_live.py is
-for the live desk."""
+inputs to a stage box."""
 
 from __future__ import annotations
 
@@ -45,6 +44,12 @@ def _folded(*choices: str):
 def _choice(*choices: str) -> dict:
     """``add_argument`` keywords for a word choice: either case, canonical in --help."""
     return {"type": _folded(*choices), "choices": choices}
+
+
+def _on_off(s) -> None:
+    onoff = s.add_mutually_exclusive_group()
+    onoff.add_argument("--on", action="store_true")
+    onoff.add_argument("--off", action="store_true")
 
 
 def _add_edits(sub, _out, _strip_arg) -> None:
@@ -106,7 +111,8 @@ def _add_edits(sub, _out, _strip_arg) -> None:
     s.add_argument("--no-link", action="store_true", help=nolink_help)
     # knobs: the flags require_a_knob demands at least one of (flag -> args dest)
     s.set_defaults(knobs={"--type": "type", "--freq": "freq", "--gain": "gain", "--q": "q"})
-    s = sub.add_parser("set-comp", help="set the compressor: threshold, ratio, makeup, attack, release")
+    s = sub.add_parser("set-comp", help="set the compressor: threshold, ratio, makeup, attack, "
+                                        "release, on/off, knee, detector, hold")
     s.add_argument("scene")
     s.add_argument("strip", type=_strip_arg)
     _out(s)
@@ -115,10 +121,16 @@ def _add_edits(sub, _out, _strip_arg) -> None:
     s.add_argument("--makeup", type=float)
     s.add_argument("--attack", type=float)
     s.add_argument("--release", type=float)
+    _on_off(s)
+    s.add_argument("--knee", type=int, help="0-5")
+    s.add_argument("--det", **_choice("PEAK", "RMS"), help="detector, in either case")
+    s.add_argument("--hold", type=float, help="ms, 0.02-2000")
     s.add_argument("--no-link", action="store_true", help=nolink_help)
     s.set_defaults(knobs={"--thr": "thr", "--ratio": "ratio", "--makeup": "makeup",
-                          "--attack": "attack", "--release": "release"})
-    s = sub.add_parser("set-gate", help="set the gate: threshold, range, attack, release")
+                          "--attack": "attack", "--release": "release", "--on": "on",
+                          "--off": "off", "--knee": "knee", "--det": "det", "--hold": "hold"})
+    s = sub.add_parser("set-gate", help="set the gate: threshold, range, attack, release, "
+                                        "on/off, hold")
     s.add_argument("scene")
     s.add_argument("strip", type=_strip_arg)
     _out(s)
@@ -126,16 +138,17 @@ def _add_edits(sub, _out, _strip_arg) -> None:
     s.add_argument("--range", type=float, dest="rng")
     s.add_argument("--attack", type=float)
     s.add_argument("--release", type=float)
+    _on_off(s)
+    s.add_argument("--hold", type=float, help="ms, 0.02-2000")
     s.add_argument("--no-link", action="store_true", help=nolink_help)
     s.set_defaults(knobs={"--thr": "thr", "--range": "rng", "--attack": "attack",
-                          "--release": "release"})
+                          "--release": "release", "--on": "on", "--off": "off",
+                          "--hold": "hold"})
     s = sub.add_parser("set-lowcut", help="switch a strip's low cut on/off and set its frequency")
     s.add_argument("scene")
     s.add_argument("strip", type=_strip_arg)
     _out(s)
-    onoff = s.add_mutually_exclusive_group()
-    onoff.add_argument("--on", action="store_true")
-    onoff.add_argument("--off", action="store_true")
+    _on_off(s)
     s.add_argument("--freq", type=float)
     s.add_argument("--no-link", action="store_true", help=nolink_help)
     s.set_defaults(knobs={"--on": "on", "--off": "off", "--freq": "freq"})
@@ -152,11 +165,33 @@ def _add_edits(sub, _out, _strip_arg) -> None:
     s.add_argument("state", **_choice("on", "off"), help="on = muted")
     _out(s)
     s.add_argument("--no-link", action="store_true", help=nolink_help)
+    s = sub.add_parser("set-dca", help="add a strip to a DCA group or take it out")
+    s.add_argument("scene")
+    s.add_argument("strip", type=_strip_arg)
+    s.add_argument("group", type=int, metavar="DCA", help="DCA 1-8")
+    s.add_argument("state", **_choice("on", "off"), help="on = a member")
+    _out(s)
+    s.add_argument("--no-link", action="store_true", help=nolink_help)
+    s = sub.add_parser("set-mute-group", help="add a strip to a mute group or take it out")
+    s.add_argument("scene")
+    s.add_argument("strip", type=_strip_arg)
+    s.add_argument("group", type=int, metavar="GROUP", help="mute group 1-6")
+    s.add_argument("state", **_choice("on", "off"), help="on = a member")
+    _out(s)
+    s.add_argument("--no-link", action="store_true", help=nolink_help)
     s = sub.add_parser("set-pan", help="set a strip's pan/balance (-100..+100)")
     s.add_argument("scene")
     s.add_argument("strip", type=_strip_arg)
     s.add_argument("pan", type=int, help="-100 (L) .. +100 (R)")
     _out(s)
+    s = sub.add_parser("set-assign", help="assign a strip to the LR bus or take it off")
+    s.add_argument("scene")
+    s.add_argument("strip", type=_strip_arg,
+                   help="channel 1-32, /auxin/NN, /fxrtn/NN or /bus/NN")
+    _out(s)
+    s.add_argument("--lr", **_choice("on", "off"), help="on = assigned to LR")
+    s.add_argument("--no-link", action="store_true", help=nolink_help)
+    s.set_defaults(knobs={"--lr": "lr"})
     s = sub.add_parser("set-bus-link", help="link or unlink a stereo mix-bus pair as the desk "
                                             "does: linking copies the odd bus onto the even")
     s.add_argument("scene")
