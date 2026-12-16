@@ -69,5 +69,17 @@ class FixedValueParamsTest(unittest.TestCase):
         self.assertNotIn("one of", got)
 
 
+class UnknownCodeTest(unittest.TestCase):
+    def test_text_and_json_refuse_with_one_message(self):
+        for code in ("NOPE", "plat", ""):
+            for form in ([], ["--json"]):
+                with self.subTest(code=code, form=form):
+                    out, err = io.StringIO(), io.StringIO()
+                    with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+                        rc = main(["fx-types", code, *form])
+                    self.assertEqual((rc, out.getvalue(), err.getvalue()),
+                                     (1, "", f"x32scene: unknown FX type {code!r}\n"))
+
+
 if __name__ == "__main__":
     unittest.main()

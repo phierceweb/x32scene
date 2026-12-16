@@ -111,8 +111,7 @@ def permute_channels(scene: Scene, mapping: dict[int, int]) -> StripMove:
     if bad:
         raise RuntimeError(f"strip move rebuilt lines outside its report: {', '.join(bad)}")
     for ln, new_ln in zip(scene.lines, candidate.lines, strict=True):
-        if ln.raw != new_ln.raw:
-            ln.raw, ln.args, ln.dirty = new_ln.raw, new_ln.args, True
+        ln.take(new_ln)
     return move
 
 

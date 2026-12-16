@@ -11,6 +11,7 @@ from itertools import zip_longest
 
 from ..model import Scene, put_field
 from ..tables import LINKCFG, SEND_STRIPS
+from .draft import Draft
 
 _LINK, _PREFS = "/config/buslink", "/config/linkcfg"
 _PAN, _MTX_PAN, _MTX_TAP, _COLOUR = 3, 2, 3, 2
@@ -65,12 +66,13 @@ class _Plan:
             d[i] = s[i]
 
     def apply(self) -> list[str]:
-        changed = set()
+        changed, draft = set(), Draft(self.scene)
         for path, fields in self.fields.items():
             if fields == self.read[path]:
                 continue
-            if self.scene.get(path).set_fields(fields):
+            if draft.get(path).set_fields(fields):
                 changed.add(path)
+        draft.write()
         return [ln.path for ln in self.scene.lines if ln.path in changed]
 
 

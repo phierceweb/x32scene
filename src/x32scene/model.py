@@ -80,8 +80,8 @@ def check_token(tok: str) -> None:
 class Line:
     """One line: verbatim ``raw`` (no newline), leading ``path``, tokenized ``args``.
 
-    Assigning ``args`` directly requires a ``rebuild()`` to refresh ``raw``; prefer
-    ``set_arg``, which validates the token and rebuilds only on a real change.
+    Edit through ``set_arg``, ``set_args``, ``set_fields`` or ``take``: each checks first, so
+    a refusal leaves the line as it was, and an edit that changes nothing keeps ``raw``.
     """
 
     raw: str
@@ -115,6 +115,31 @@ class Line:
         if self.args[idx] != value:
             self.args[idx] = value
             self.rebuild()
+
+    def set_args(self, values: list[str], *, resize: bool = False) -> bool:
+        """Replace every value at once. True when the line changed. Raises ValueError, leaving
+        the line as it was, for a token ``check_token`` refuses or, unless ``resize``, a count
+        other than the line's own."""
+        values = list(values)
+        for tok in values:
+            check_token(tok)
+        if not resize and len(values) != len(self.args):
+            raise ValueError(f"{self.path} carries {len(self.args)} value(s), not {len(values)}")
+        if values == self.args:
+            return False
+        self.args = values
+        self.rebuild()
+        return True
+
+    def take(self, other: "Line") -> bool:
+        """Adopt ``other``'s text verbatim, spacing included. True when the line changed.
+        Raises ValueError when ``other`` is a line for another path."""
+        if other.path != self.path:
+            raise ValueError(f"{self.path} cannot take the line {other.path}")
+        if other.raw == self.raw:
+            return False
+        self.raw, self.args, self.dirty = other.raw, list(other.args), True
+        return True
 
     def padded_fields(self) -> list[str]:
         """The values, each with the whitespace the desk wrote in front of it (none for a

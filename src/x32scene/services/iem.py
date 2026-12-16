@@ -12,6 +12,7 @@ from collections.abc import Iterable
 from ..model import Scene, put_field
 from ..tables import SEND_STRIPS, SEND_TAPS, send_line_fields, strip_path
 from .channelfx import link_line, pair_linked
+from .draft import Draft
 from .transforms import fmt_level
 
 _SEND_STRIP_SET = frozenset(SEND_STRIPS)
@@ -34,15 +35,18 @@ def send_strip_path(strip: int | str) -> str:
 def set_iem_send(scene: Scene, strip: int | str, bus: int, *, on: bool | None = None,
                  level_db: float | None = None) -> None:
     """Set one strip's send to a monitor bus (``/ch/NN/mix/MM``). Aux-ins and FX returns
-    feed ears too, so ``strip`` takes any send strip, not only a channel number."""
+    feed ears too, so ``strip`` takes any send strip, not only a channel number. A refusal
+    writes neither value."""
     path = send_strip_path(strip)
-    line = scene.get(f"{path}/mix/{bus:02d}")
+    draft = Draft(scene)
+    line = draft.get(f"{path}/mix/{bus:02d}")
     if line is None:
         raise KeyError(f"no send {path}->bus{bus}")
     if on is not None:
         line.set_arg(0, "ON" if on else "OFF")
     if level_db is not None:
         line.set_arg(1, fmt_level(level_db))
+    draft.write()
 
 
 def send_shape_errors(scene: Scene, paths: Iterable[str]) -> list[str]:
@@ -135,18 +139,18 @@ def set_send_tap(scene: Scene, strip: int | str, bus: int, tap: str, *,
     canon = {t.casefold(): t for t in SEND_TAPS}.get(tap.casefold())
     if canon is None:
         raise ValueError(f"send tap {tap!r} is not one of {', '.join(SEND_TAPS)}")
-    odd = tap_bus(bus)
+    odd, draft = tap_bus(bus), Draft(scene)
     lines = []
     for path in send_strip_group(scene, strip, linked=linked):
-        line = scene.get(f"{path}/mix/{odd:02d}")
+        line = draft.get(f"{path}/mix/{odd:02d}")
         if line is None:
             raise KeyError(f"no send {path}->bus{odd}")
         line.require(4)
-        lines.append(line)
-    for line in lines:
         fields = line.padded_fields()
         put_field(fields, 3, canon)
         line.set_fields(fields)
+        lines.append(line)
+    draft.write()
     return [line.path for line in lines]
 
 
@@ -183,7 +187,8 @@ def _copy_bus_pairs(scene: Scene, src_bus: int, dst_bus: int,
 
 
 def copy_iem_mix(scene: Scene, src_bus: int, dst_bus: int, *, stereo: bool | None = None) -> int:
-    """Copy every strip's send from one monitor bus to another. Returns lines changed.
+    """Copy every strip's send from one monitor bus to another, all or nothing. Returns lines
+    changed.
 
     Both sides of a stereo-linked destination are written, else the console's link reverts
     one on recall. ``stereo`` overrides the auto-detection.
@@ -193,13 +198,13 @@ def copy_iem_mix(scene: Scene, src_bus: int, dst_bus: int, *, stereo: bool | Non
     """
     if src_bus == dst_bus:
         raise ValueError(f"copy source and destination are both bus {src_bus}")
-    changed = 0
+    changed, draft = 0, Draft(scene)
     for sb, db in _copy_bus_pairs(scene, src_bus, dst_bus, stereo):
         if sb == db:
             continue
         for strip in SEND_STRIPS:
-            s = scene.get(f"{strip}/mix/{sb:02d}")
-            d = scene.get(f"{strip}/mix/{db:02d}")
+            s = draft.get(f"{strip}/mix/{sb:02d}")
+            d = draft.get(f"{strip}/mix/{db:02d}")
             if s is None or d is None:
                 continue
             s.require(2)   # on and level: a shorter line would skip them silently
@@ -208,4 +213,5 @@ def copy_iem_mix(scene: Scene, src_bus: int, dst_bus: int, *, stereo: bool | Non
             for i in range(min(len(s.args), len(d.args))):
                 d.set_arg(i, s.args[i])
             changed += d.args != before
+    draft.write()
     return changed

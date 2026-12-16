@@ -5,6 +5,8 @@ and the verify step."""
 from __future__ import annotations
 
 import math
+from collections.abc import Iterator
+from contextlib import contextmanager
 from pathlib import Path
 
 from ..model import Scene, slot_number
@@ -194,6 +196,15 @@ def validate_output_patch(plan: dict) -> None:
 
 
 # ---- apply ---------------------------------------------------------------------------
+@contextmanager
+def _naming(where: str) -> Iterator[None]:
+    """Put the plan key a setter was called for in front of its refusal."""
+    try:
+        yield
+    except ValueError as e:
+        raise ValueError(f"{where}: {e}") from e
+
+
 def apply_channel_proc(scene: Scene, ch: int, spec: dict) -> None:
     if "pan" in spec:
         T.set_pan(scene, ch, int(spec["pan"]))
@@ -205,14 +216,17 @@ def apply_channel_proc(scene: Scene, ch: int, spec: dict) -> None:
                          gain=band.get("gain"), q=band.get("q"), linked=False)
     if "comp" in spec:
         c = spec["comp"]
-        _cfx.set_comp(scene, ch, thr=c.get("thr"), ratio=c.get("ratio"), makeup=c.get("makeup"),
-                      attack=c.get("attack"), release=c.get("release"), on=c.get("on"),
-                      knee=c.get("knee"), det=c.get("det"), hold=c.get("hold"), linked=False)
+        with _naming(f"channel {ch}: comp"):
+            _cfx.set_comp(scene, ch, thr=c.get("thr"), ratio=c.get("ratio"),
+                          makeup=c.get("makeup"), attack=c.get("attack"),
+                          release=c.get("release"), on=c.get("on"), knee=c.get("knee"),
+                          det=c.get("det"), hold=c.get("hold"), linked=False)
     if "gate" in spec:
         g = spec["gate"]
-        _cfx.set_gate(scene, ch, thr=g.get("thr"), rng=g.get("range"), attack=g.get("attack"),
-                      release=g.get("release"), on=g.get("on"), hold=g.get("hold"),
-                      linked=False)
+        with _naming(f"channel {ch}: gate"):
+            _cfx.set_gate(scene, ch, thr=g.get("thr"), rng=g.get("range"),
+                          attack=g.get("attack"), release=g.get("release"), on=g.get("on"),
+                          hold=g.get("hold"), linked=False)
 
 
 def apply_fx(scene: Scene, plan: dict) -> None:

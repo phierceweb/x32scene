@@ -1,10 +1,10 @@
-"""Path-level diff between two scenes: which OSC params changed."""
+"""Path-level diff between two scenes: which OSC parameters changed value."""
 
 from __future__ import annotations
 
 from dataclasses import dataclass
 
-from ..model import Scene
+from ..model import Scene, tokenize
 
 
 @dataclass
@@ -17,7 +17,8 @@ class Change:
 def diff(a: Scene, b: Scene) -> list[Change]:
     """Changes turning ``a`` into ``b``, keyed by OSC path.
 
-    Path-level, not byte-level: line order and blank lines are not compared, and a path
+    Compares each path's tokens as they are spelled (``"A"`` is not ``A``, ``0.0`` not
+    ``0``), not its spacing. Line order and blank lines are not compared, and a path
     occurring twice compares only its last occurrence (the model indexes last-wins, as
     the console does on load).
     """
@@ -26,6 +27,8 @@ def diff(a: Scene, b: Scene) -> list[Change]:
     changes: list[Change] = []
     for path in sorted(set(a_by) | set(b_by)):
         before, after = a_by.get(path), b_by.get(path)
-        if before != after:
+        if before == after:
+            continue
+        if before is None or after is None or tokenize(before) != tokenize(after):
             changes.append(Change(path, before, after))
     return changes

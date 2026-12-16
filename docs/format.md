@@ -166,8 +166,8 @@ This is decided by **parity, not by stereo linking** — it holds on unlinked pa
 including the unlinked 13/14 pair.
 
 > Writing five fields onto an even-bus line produces a line no console ever wrote. It will
-> still round-trip and still diff clean, because both are byte-level checks — neither knows
-> the shape rule. Code that copies sends between buses must respect parity.
+> still round-trip, and `diff` lists it like any other change: neither knows the shape rule.
+> Code that copies sends between buses must respect parity.
 
 `tap` is one of `IN/LC` (input, after the low cut), `<-EQ` (pre-EQ), `EQ->` (post-EQ),
 `PRE` (pre-fader), `POST` (post-fader), `GRP` (subgroup), in the console's own order
@@ -332,7 +332,7 @@ all nine read back from a console (`tables.OUTPUT_POS`; the [tap-point list](#ou
 below gives the order). `<-EQ` here and `EQ->` on a send line are different taps. `invert` is `ON` or
 `OFF`.
 
-A three-field `rec` line or a two-field `main` line round-trips and diffs clean while being a
+A three-field `rec` line or a two-field `main` line round-trips while being a
 line no console ever wrote — the same trap as the [odd/even send parity](#bus-sends--and-the-oddeven-field-count-invariant)
 above. Address output lines by exact path: the `/delay` and `/iQ` siblings share the prefix.
 

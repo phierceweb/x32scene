@@ -11,6 +11,7 @@ from dataclasses import dataclass
 
 from ..model import Line, Scene
 from ..tables import decode_source, routing_block_names
+from .draft import Draft
 from .routing import (config_slot, in_line_fault, input_bank, resolve_in_slot_number,
                       slot_number, uin_in_index, unwritten_in_block)
 
@@ -30,7 +31,7 @@ class InputMove:
     carried: bool
 
 
-def _headamp(scene: Scene, source: int) -> Line | None:
+def _headamp(scene: Scene | Draft, source: int) -> Line | None:
     return scene.get(f"/headamp/{source - 1:03d}") if 1 <= source <= 128 else None
 
 
@@ -169,16 +170,17 @@ def move_to_stagebox(scene: Scene, moves: Iterable[tuple[int, int]], *, port: st
     _check_batch(scene, plans, move_gain)
     carry = {old: list(ln.args) for _, _, old in plans.values()
              if move_gain and (ln := _headamp(scene, old)) is not None}
-    uin = scene.get("/config/userrout/in")
+    draft = Draft(scene)
+    uin = draft.get("/config/userrout/in")
     done = []
     for ch, (idx, new, old) in plans.items():
         uin.set_arg(idx, str(new))
-        dest = _headamp(scene, new)
+        dest = _headamp(draft, new)
         carried = dest is not None and old in carry and new != old
-        if carried and dest.args != carry[old]:
-            dest.args = list(carry[old])
-            dest.rebuild()
+        if carried:
+            dest.set_args(carry[old], resize=True)
         done.append(InputMove(ch, old, new, tuple(dest.args) if dest else None, carried))
+    draft.write()
     return done
 
 

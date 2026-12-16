@@ -1,8 +1,7 @@
 # What the console does when it loads your file
 
-A file that round-trips byte-for-byte and diffs clean can still not do what you meant once
-the desk reads it. Round-trip proves the file is *structurally* correct; only the console
-proves it is *semantically* correct.
+A file that round-trips byte-for-byte can still not do what you meant once the desk reads
+it. Only the console proves it is *semantically* correct.
 
 Everything here was learned by writing a file, loading it on hardware, saving the live state
 back off the desk, and diffing the two. That loop is at the bottom — it is the only ground
@@ -37,7 +36,7 @@ On load the console rewrites tokens into its own house style. All of the followi
 normal and mean your value was accepted:
 
 - **Numeric columns are re-padded.** Editing a line collapses the console's alignment
-  spacing; the desk restores it.
+  spacing; the desk restores it. `x32scene diff` does not report spacing.
 - **Decimals are forced.** `+4.0` becomes `+4.00`; a ratio of `4` becomes `4.0`.
 - **Frequencies snap to the console's own steps.** `4k50` may come back `4k52`, `3k00` may
   come back `2k99`. The desk has a fixed detent grid and moves your value to the nearest

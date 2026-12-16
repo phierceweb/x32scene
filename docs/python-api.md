@@ -49,6 +49,13 @@ line.set_arg(1, "-3.0")             # marks the line dirty; only dirty lines are
 sc.save("out.scn")                  # atomic write, LF endings; OSError names out.scn
 ```
 
+`Line.set_args(values)` replaces every value at once, and `Line.take(other)` adopts another
+line's text verbatim, spacing included. Both return whether the line changed and leave it
+untouched when it already matches. They raise ValueError, with the line as it was:
+`set_args` for a token `set_arg` refuses or a count other than the line's own
+(`resize=True` takes any count), `take` for a line of another path. Never assign `args`,
+`raw` or `dirty` directly: that skips the token check, and the three stop agreeing.
+
 `Scene.find(prefix)` returns every line whose path starts with a **prefix** — `"/headamp/"`,
 `"/ch/01/"`. It is not a glob; a trailing `*` matches nothing. `Line.dirty` says whether a
 line has been changed — `band_swap` counts them to report how much a plan moved.
@@ -73,13 +80,14 @@ a prefix, and a startswith match over `/ch/01/mix` also catches all sixteen of i
 
 Every line is stored verbatim and rebuilt only when a transform changes it. That is what
 makes an edit provable: the output differs from its source by exactly the intended lines,
-and `diff` shows it. Any change that breaks round-trip on a real file is a bug regardless
-of what else it fixes.
+and `diff` lists every one whose values changed. `diff` compares tokens as they are spelled
+and ignores column spacing; for a byte-level check compare `dump()` itself. Any change that
+breaks round-trip on a real file is a bug regardless of what else it fixes.
 
 Two things round-trip does **not** prove, both of which have bitten:
 
-- **Field-count shape.** A five-field even-bus send line round-trips and diffs clean while
-  being a line no console ever wrote. So does a three-field `rec` output. See
+- **Field-count shape.** A five-field even-bus send line round-trips while being a line
+  no console ever wrote. So does a three-field `rec` output. See
   [format.md](format.md#bus-sends--and-the-oddeven-field-count-invariant).
 - **Semantic correctness.** Only the console proves that. See
   [console-behavior.md](console-behavior.md).
@@ -106,7 +114,7 @@ One concern per module. The ones a script reaches for first:
 | `fx` | effect types, sources and parameters by name |
 | `snippets` | build a `.snp` from a delta, with the header masks derived from the body; `read_header(text).covers(path)` says whether the desk's recall of a snippet applies a path (None for one no snippet carries) |
 | `snippet_filter` | `header_from_names(name, filters, strips)` spells a snippet header from category and strip names, the inverse of `SnippetHeader.describe()`; `filtered_snippet(scene, header)` is every line of a scene that filter covers, head amps by the channel mask |
-| `diff` | `diff(a, b) -> list[Change]` |
+| `diff` | `diff(a, b) -> list[Change]` — one per path whose tokens differ as spelled, or that only one side has; spacing is not compared |
 | `show`, `show_check` | `read_show(text) -> Show`, `build_show(...)` for a `.shw` and its companions; `check_show(show, stem, read) -> list[Finding]` fails a file with no `show` line (`Show.has_show_line`), checks the cues and each `companion(stem, entry)` file, with `read(name)` raising FileNotFoundError for an absent one |
 | `audit` | a scene library: `load_library(dir) -> (scenes, errors)`, `check_invariants(lib)`, and each change down the chronology in `routing_drift(lib)` and `record_patch_drift(lib)` |
 | `preflight`, `stage` | check a scene against a config and a sidecar |
@@ -116,13 +124,16 @@ One concern per module. The ones a script reaches for first:
 | `load`, `load_keep` | `load_scene(target, ip, port=, timeout=, passes=3, sleep=, keep=None) -> LoadResult`: writes each line the desk does not hold with a `/` root write, reads every line of the file back, and writes again what still differs, `passes` times at most; the result's `passes` are the paths written per pass, `stuck` the `Change`s (the file's line, the desk's) left after the last pass, `unanswered` the paths never read back, `written` the count, `error` the message when the desk stopped answering or a send failed after writes went out, `interrupted` when Ctrl-C did, and `ok` when none of those. `keep=Keep(buses=[13], globs=['/ch/29/*'])` leaves those paths as the desk holds them (`Keep.resolve` names them, widened to each line the desk copies a write onto): never written, read back with the rest, the result's `kept` as `(what, paths)` and `moved` the `Change`s (the desk's line before, after) for kept paths that changed during the load, by a copy of a write or by hand; those and kept paths the first read or the last missed, which join `unanswered`, clear `ok`. Raises `Unloadable`, a ValueError, before the desk is contacted, for a file `refuse_unloadable(target)` refuses (the CLI's list: not a scene or snippet, a line that is not a scene or snippet parameter, a group the header marks safe, a snippet line outside its masks, no parameter lines, no final newline) or a bus outside 1–16 or a pattern no line matches (`Keep.check`); before any write for what `Keep.resolve` refuses (a `--keep-bus` mix with no line in the file, a link change on a pair a kept line belongs to, a `/config/linkcfg` preference the load would change that gates a kept line on a linked pair); and OscError, before any write, when the desk does not answer the first read or, with `keep`, a line of `Keep.REQUIRED` (the five link lines and `/config/linkcfg`) |
 | `watch` | changes on the running desk as they happen: `subscribe(transport)` before pulling `start` returns a `Subscription` to pass as `pull_scene_like(..., between=)`, which renews `/xremote` and keeps what the desk pushes meanwhile; `Watch(reference, start).run(transport, backlog=sub.backlog, pulled=asked)` yields each `Changed`, dated by the push that reported it, where `asked` is the dict `pull_scene_like(..., asked=)` filled with when it first asked for each path, so a push the start already holds dates nothing; `flush(transport)` reads back what an interrupted run left waiting; `summary()` is the net change of the paths that answered and the paths left `unanswered`; transport and clock are injectable |
 
-Two conventions run through all of them:
+Three conventions run through all of them:
 
 - **A strip is `int | str`.** A channel number, or a path — `"/bus/01"`, `"/main/st"`,
   `"/dca/3"`. `transforms.strip_path` does the conversion.
 - **`linked=` controls mirroring.** `None` (the default) mirrors to the partner of a
   stereo-linked pair when the console would; `False` edits one side only. A name and a
   pan are never mirrored and take no such argument.
+- **A refused edit changes nothing.** A setter that raises leaves the scene as it was, the
+  partner of a linked pair included. The promise is per call: a script that makes several
+  calls and stops at the third keeps the first two, as `band_swap.apply_plan` does.
 
 ## Orchestrators
 
@@ -184,7 +195,7 @@ from x32scene.services.diff import diff
 
 src, dst = Scene.load("friday.scn"), Scene.load("saturday.scn")
 changed = transplant.transplant(src, dst, buses=[9])
-assert {c.path for c in diff(Scene.load("saturday.scn"), dst)} == set(changed)
+assert {c.path for c in diff(Scene.load("saturday.scn"), dst)} <= set(changed)
 dst.save("out.scn")
 ```
 
@@ -204,7 +215,9 @@ for path in sorted(glob.glob("scenes/*.scn")):
 1. Put it in the `services/` module that owns that concern — a new module only for a new
    concern. Multi-step workflows go in `orchestrators/`.
 2. Take and return plain values; raise `ValueError`/`KeyError`. No logging, no printing, no
-   `sys.exit`.
+   `sys.exit`. An edit of more than one value or line works on a `services.draft.Draft(sc)`:
+   `get(path)` gives a copy of the line to read and edit, and `write()`, the last step, puts
+   the copies into the scene.
 3. Write the token in the console's own format and check it against `tables`. A value that
    is in range but wrong-format is silently rejected by the desk
    ([console-behavior.md](console-behavior.md#a-bad-token-aborts-the-rest-of-the-line)).

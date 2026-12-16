@@ -5,6 +5,8 @@ from __future__ import annotations
 import json
 import math
 
+from pw_foundation.exceptions import InvalidInputError
+
 from . import _views
 from . import _views_ports as _ports
 from ._views_desk import clock_text
@@ -140,7 +142,9 @@ def show_doc(show: Show) -> dict:
 
 
 def fx_types_doc(code: str | None) -> dict:
-    codes = [code] if code else list(FX_TYPES)
+    if code is not None and code not in FX_TYPES:
+        raise InvalidInputError(f"unknown FX type {code!r}")
+    codes = list(FX_TYPES) if code is None else [code]
     return {"types": [{"code": c, "name": decode_fx(c),
                        "slots": "1-8" if c in FX_SIDE_RACK_TYPES else "1-4",
                        "display_type": FX_DISPLAY_TYPE[c],
@@ -149,7 +153,7 @@ def fx_types_doc(code: str | None) -> dict:
                                    if n in FX_ENUM_VALUES.get(c, {}) else None}
                                   for n, d in
                                   zip(_fx.param_names(c), _fx.fx_defaults(c), strict=False)]}
-                      for c in codes if c in FX_TYPES]}
+                      for c in codes]}
 
 
 def vocab_doc(what: str, key: str | None) -> dict:

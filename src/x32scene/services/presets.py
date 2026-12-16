@@ -13,6 +13,7 @@ import re
 from ..model import Line, Scene, check_token, put_field, put_level, slot_number
 from ..tables import send_line_fields
 from .channelfx import pair_linked
+from .draft import Draft
 from .iem import bus_link_group
 from .preset_header import body_lines, preset_header, preset_selects, sections_of
 from .routing import channel_headamp_index
@@ -24,8 +25,7 @@ _STRIP_EQ_BANDS = re.compile(r"^/eq/[56](?: |$)", re.MULTILINE)
 
 
 def _checked(args: list[str], path: str) -> list[str]:
-    """apply_preset assigns args directly rather than through set_arg, so preset tokens
-    are validated here instead."""
+    """``args`` once every token passes ``check_token``; a refusal names the preset's line."""
     try:
         for tok in args:
             check_token(tok)
@@ -121,7 +121,7 @@ def apply_preset(scene: Scene, ch: int, chn_text: str,
     A send on a stereo-linked bus pair is written to both buses (:func:`mirrored_sends`); a
     send line short of its bus's fields (a ``#2.1#`` desk preset's) keeps the target's rest.
     CR line endings, EQ bands 5-6 (a bus, matrix or main strip), or a selected send line
-    without on and level or longer than its bus's raise ValueError.
+    without on and level or longer than its bus's raise ValueError. A refusal writes nothing.
     """
     lines = body_lines(chn_text)
     if _STRIP_EQ_BANDS.search(chn_text):
@@ -145,29 +145,23 @@ def apply_preset(scene: Scene, ch: int, chn_text: str,
     for path, src in mirrors:
         scene.get(path).require(len(by_path[src].args[:2]))
     prefix = f"/ch/{ch:02d}"
-    before: dict[int, tuple[Line, list[str]]] = {}
-
-    def touch(line: Line) -> None:
-        before.setdefault(id(line), (line, list(line.args)))
-
+    draft = Draft(scene)
     for src in lines:
         if src.path.startswith("/headamp"):
             if not selects(src.path):
                 continue
-            idx = channel_headamp_index(scene, ch)
+            idx = channel_headamp_index(draft, ch)
             if idx is None:
                 continue
-            target = scene.get(f"/headamp/{idx:03d}")
+            target = draft.get(f"/headamp/{idx:03d}")
             if target and target.args != src.args:
-                touch(target)
-                target.args = _checked(list(src.args), src.path)
-                target.rebuild()
+                target.set_args(_checked(src.args, src.path), resize=True)
             continue
         bare = src.path
         if not selects(bare):
             continue
         field = MIX_FIELD.get(bare[len("/mix/"):]) if bare.startswith("/mix/") else None
-        target = scene.get(prefix + ("/mix" if field is not None else bare))
+        target = draft.get(prefix + ("/mix" if field is not None else bare))
         if target is None:
             continue
         new_args = _checked(list(src.args), src.path)
@@ -189,12 +183,9 @@ def apply_preset(scene: Scene, ch: int, chn_text: str,
             # repatch the target channel
             new_args[-1] = target.args[-1]
         if target.args != new_args:
-            touch(target)
-            target.args = new_args
-            target.rebuild()
+            target.set_args(new_args, resize=True)
     for path, src in mirrors:
-        target = scene.get(path)
-        touch(target)
+        target = draft.get(path)
         fields = target.padded_fields()
         put_field(fields, 0, by_path[src].args[0])
         put_level(fields, 1, by_path[src].args[1])
@@ -202,4 +193,4 @@ def apply_preset(scene: Scene, ch: int, chn_text: str,
         if not path.startswith(prefix) and own and len(own.args) > 3 and len(fields) > 3:
             put_field(fields, 3, own.args[3])   # the tap mirrors across a channel pair; pan does not
         target.set_fields(fields)
-    return sum(line.args != args for line, args in before.values())
+    return len(draft.write())

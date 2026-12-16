@@ -47,7 +47,7 @@ class Changed:
 class Summary:
     net: list[Change]     # start snapshot -> end, path by path
     logged: int           # changes reported while watching
-    transient: int        # paths that changed and came back to their start line
+    transient: int        # paths that changed and came back to their start values
     ignored: int          # pushed addresses with no watched node
     unanswered: list[str]  # last change never read back, in scene order; not in net
 
@@ -267,7 +267,7 @@ class Watch:
         """An unanswered node's last line may be stale, so it is in neither ``net`` nor
         ``transient``."""
         unknown = self._unanswered | self._dirty.keys() | self._pending.keys()
-        transient = sum(1 for p in self._touched - unknown if self._lines[p] == self._start[p])
         net = [c for c in diff(self._start_scene, self.end_scene()) if c.path not in unknown]
+        transient = len(self._touched - unknown - {c.path for c in net})
         return Summary(net, self.logged, transient, self.ignored,
                        [ln.path for ln in self._start_scene.lines if ln.path in unknown])

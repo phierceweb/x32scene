@@ -12,6 +12,7 @@ from __future__ import annotations
 
 from ..model import Scene, slot_number
 from ..tables import LINKCFG, LINK_LINES, strip_path as _strip
+from .draft import Draft
 
 # ---- X32 numeric formatting -------------------------------------------------
 def fmt_freq(hz: float) -> str:
@@ -53,7 +54,7 @@ def _rng(name: str, v: float, lo: float, hi: float) -> None:
         raise ValueError(f"{name} {v} out of range [{lo}, {hi}]")
 
 
-def _line(scene: Scene, path: str):
+def _line(scene: Scene | Draft, path: str):
     ln = scene.get(path)
     if ln is None:
         raise KeyError(f"no {path}")
@@ -104,14 +105,16 @@ def set_eq_band(scene: Scene, strip: int | str, band: int, *, type: str | None =
                 q: float | None = None, linked: bool | None = None) -> list[str]:
     """Edit one EQ band. strip = channel int or path ('/bus/01'). Bands: 1-4 channel, 1-6
     bus/main. On a stereo-linked pair with EQ link on, mirrors to the partner strip unless
-    linked=False."""
+    linked=False. Every value and line is checked before the first write."""
     paths = link_targets(scene, strip, "eq", linked)
+    draft = Draft(scene)
     for path in paths:
-        _set_eq_band_one(scene, path, band, type=type, freq=freq, gain=gain, q=q)
+        _set_eq_band_one(draft, path, band, type=type, freq=freq, gain=gain, q=q)
+    draft.write()
     return paths
 
 
-def _set_eq_band_one(scene: Scene, path: str, band: int, *, type: str | None,
+def _set_eq_band_one(scene: Draft, path: str, band: int, *, type: str | None,
                      freq: float | None, gain: float | None, q: float | None) -> None:
     ln = _line(scene, f"{path}/eq/{band}")
     if type is not None:
@@ -137,14 +140,17 @@ def set_lowcut(scene: Scene, strip: int | str, *, on: bool | None = None,
                linked: bool | None = None) -> list[str]:
     """Low-cut, stored in /preamp. Channel strips only — aux-in and FX-return preamps
     carry just trim + invert. On a stereo-linked pair with head-amp link on, mirrors to
-    the partner strip unless linked=False."""
+    the partner strip unless linked=False. Every value and line is checked before the
+    first write."""
     paths = link_targets(scene, strip, "hadly", linked)
+    draft = Draft(scene)
     for path in paths:
-        _set_lowcut_one(scene, path, on=on, freq=freq, slope=slope)
+        _set_lowcut_one(draft, path, on=on, freq=freq, slope=slope)
+    draft.write()
     return paths
 
 
-def _set_lowcut_one(scene: Scene, path: str, *, on: bool | None, freq: float | None,
+def _set_lowcut_one(scene: Draft, path: str, *, on: bool | None, freq: float | None,
                     slope: int | None) -> None:
     ln = _line(scene, f"{path}/preamp")
     if len(ln.args) < 5:

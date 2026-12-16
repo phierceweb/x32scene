@@ -45,10 +45,10 @@ An X32 stores its state as plain text, one parameter per line: input patching, h
 every monitor mix, effects, routing. The console and its editor edit that state one
 control at a time. x32scene works on the files instead. It parses every kind the console
 reads and writes, keeps each file byte for byte (`Scene.parse(text).dump() == text`), and
-applies edits so that the result differs from its source by exactly the intended lines —
-which `x32scene diff` shows. Edit commands never overwrite the file they read, and will not
-land on a file that already exists unless you pass `--force`; the changed file is loaded on
-the console by you.
+applies edits so that the result differs from its source by exactly the intended lines;
+`x32scene diff` lists every value that changed. Edit commands never overwrite the file they
+read, and will not land on a file that already exists unless you pass `--force`; the changed
+file is loaded on the console by you.
 
 The live layer: `pull` captures the running desk as a scene file so every command works
 on the live console, `desk` reports its identity, status and memory slots, `meters`
@@ -117,7 +117,7 @@ scene you trust, and `preflight tonight.scn --config rig.json` checks later scen
 
 ## What the desk does with a file
 
-A file that round-trips and diffs clean can still not do what was intended once the
+A file that round-trips can still not do what was intended once the
 console loads it. The docs record what was learned by loading files on hardware and
 reading the state back: the token formats a bad value silently aborts a line on, the
 frequencies and effect parameters the desk snaps to its own grid, how stereo-linked pairs
@@ -130,8 +130,8 @@ and its load-test loop before trusting a generated file at a gig.
 
 - Files, a read-only view of the desk, and one write: `load`, which writes a file's lines
   and reads them back until the desk holds them. Nothing else touches the console.
-- Round-trip and diff prove a file is structurally correct and changed only where
-  intended; the console is the only proof it is semantically correct.
+- Round-trip and diff prove that only the intended values in a file changed; the console is
+  the only proof it is semantically correct.
 - Snippets and presets loaded from a USB stick go through the desk's own recall and
   header masks; X32-Edit's Load pushes the lines instead. Both were used in testing; the
   USB route was not observed directly.

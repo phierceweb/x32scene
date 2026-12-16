@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import fnmatch
 
-from ..model import Line, Scene
+from ..model import Scene
 from ..tables import SEND_STRIPS
 from .iem import bus_link_group
 from .presets import apply_preset, extract_preset
@@ -33,38 +33,31 @@ def glob_paths(scene: Scene, patterns: list[str]) -> list[str]:
             if ln.path and any(fnmatch.fnmatchcase(ln.path, p) for p in patterns)]
 
 
-def _take(dst: Line, src: Line) -> bool:
-    if dst.raw == src.raw:
-        return False
-    dst.args = list(src.args)
-    dst.raw = src.raw
-    dst.dirty = True
-    return True
-
-
 def transplant(src: Scene, dst: Scene, *, buses: list[int] = (), globs: list[str] = (),
                channels: list[int] = (), scopes: list[str] | None = None) -> list[str]:
-    """Copy lines from ``src`` into ``dst`` in place; returns the paths that changed.
-    A path ``src`` has and ``dst`` lacks is an error, not a silent skip."""
+    """Copy lines from ``src`` into ``dst`` in place, all or nothing; returns the paths that
+    changed. A path ``src`` has and ``dst`` lacks is an error, not a silent skip."""
     wanted: list[str] = []
     for bus in buses:
         wanted += bus_mix_paths(src, bus)
     wanted += glob_paths(src, list(globs))
+    work = Scene.parse(dst.dump())
     changed: list[str] = []
     seen: set[str] = set()
     for path in wanted:
         if path in seen:
             continue
         seen.add(path)
-        s, d = src.get(path), dst.get(path)
+        s, d = src.get(path), work.get(path)
         if s is None or d is None:
             raise KeyError(f"{path}: not in {'source' if s is None else 'destination'} scene")
-        if _take(d, s):
+        if d.take(s):
             changed.append(path)
     for ch in channels:
-        before = {ln.path: ln.raw for ln in dst.lines}
-        apply_preset(dst, ch, extract_preset(src, ch, scopes), scopes)
-        changed += [ln.path for ln in dst.lines if before.get(ln.path) != ln.raw
+        before = {ln.path: ln.raw for ln in work.lines}
+        apply_preset(work, ch, extract_preset(src, ch, scopes), scopes)
+        changed += [ln.path for ln in work.lines if before.get(ln.path) != ln.raw
                     and ln.path not in changed]
-    dst._reindex()
+    for line, new in zip(dst.lines, work.lines, strict=True):
+        line.take(new)
     return changed

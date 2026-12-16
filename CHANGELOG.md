@@ -3,6 +3,38 @@
 All notable changes to this project are documented here.
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versioning: [SemVer](https://semver.org/).
 
+## [0.16.0] — 2026-12-15
+
+### Added
+- Library: `Line.set_args(values, resize=False)` replaces a line's values at once, and
+  `Line.take(other)` adopts another line's text, spacing included. Both return whether the
+  line changed, and raise ValueError with the line as it was: `set_args` for a token
+  `set_arg` refuses or, without `resize`, another count of values; `take` for a line of
+  another path.
+
+### Changed
+- `diff` and `live-diff` compare values, not column spacing: a line that differs only in its
+  spacing is no longer listed. A value spelled differently (`0.0` and `0`, `"A"` and `A`)
+  still is. So do `services.diff.diff`, the changed paths `band-setup` lists and checks
+  against its plan, and the net change of `watch`.
+- `routing_edit.set_routing`, `set_routswitch`, `set_output` and `apply_routing`, and
+  `fx.set_fx_type` and `set_fx_source`, leave a line alone, spacing included, when it already
+  holds the values. The line count `band-setup` prints can be lower.
+- `apply-fx`, `apply-routing`, `port-iem`, `move-inputs` and `band-setup` refuse to copy a
+  value with a stray quote (`a"b`), with nothing written. Library: `fx.apply_fx`,
+  `routing_edit.apply_routing`, `transforms.port_output_routing` and
+  `stagebox.move_to_stagebox`.
+
+### Fixed
+- Library: a refused edit leaves the `Scene` as it was: `transforms.set_headamp_index`,
+  `set_headamp`, `set_fader` and `set_mute`; `channelfx.set_eq_band` and `set_lowcut`;
+  `iem.set_iem_send`, `set_send_tap` and `copy_iem_mix`; `fx.set_fx_params` and `apply_fx`;
+  `routing_edit.set_routing`, `set_input`, `set_output` and `apply_routing`;
+  `presets.apply_preset`; `buslink.set_bus_link`; and `transplant.transplant`.
+- `fx-types CODE --json` refuses an unknown code with exit 1, as the text form does.
+- A band plan's `comp` or `gate` value out of range is refused naming its channel and
+  section: `channel 1: comp: knee must be a whole number 0-5, got 6`.
+
 ## [0.15.0] — 2026-12-14
 
 ### Added
@@ -762,6 +794,7 @@ First release.
 - `docs/capabilities.md`, `format.md`, `console-behavior.md` (including how a file reaches
   the desk and what the desk snaps or rejects), `routing.md`, `stage-sidecar.md`.
 
+[0.16.0]: https://github.com/phierceweb/x32scene/compare/v0.15.0...v0.16.0
 [0.15.0]: https://github.com/phierceweb/x32scene/compare/v0.14.0...v0.15.0
 [0.14.0]: https://github.com/phierceweb/x32scene/compare/v0.13.0...v0.14.0
 [0.13.0]: https://github.com/phierceweb/x32scene/compare/v0.12.0...v0.13.0

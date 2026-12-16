@@ -16,6 +16,7 @@ from ..tables_fx import (
     FX_DEFAULTS, FX_DISPLAY_TYPE, FX_ENUM_VALUES, FX_PARAMS, FX_SIDE_RACK_TYPES, FX_TYPES,
     GEQ_GAIN_DB, decode_fx, geq_param_names,
 )
+from .draft import Draft
 
 FX_SOURCES = ("INS", *[f"MIX{n}" for n in range(1, 17)], "M/C")
 _K_NOTATION = re.compile(r"(\d+)k(\d+)", re.ASCII)
@@ -91,7 +92,7 @@ def _check_range(code: str, param: str, tok: str) -> None:
         raise ValueError(f"{code} {param!r} = {tok!r}: a graphic-EQ gain runs {lo} to {hi} dB")
 
 
-def set_fx_param(scene: Scene, slot: int, param: str, raw_value: str) -> None:
+def set_fx_param(scene: Scene | Draft, slot: int, param: str, raw_value: str) -> None:
     """Set one FX parameter by name. raw_value is the exact X32 token (e.g. '5k06', '+10',
     '30') — FX params have type-specific formats, so the caller supplies the literal token.
     An enum token outside its set, or a graphic-EQ gain outside ``GEQ_GAIN_DB``, raises
@@ -190,7 +191,7 @@ def _refuse_too_large(code: str, name: str, value: float | int | str) -> None:
             raise ValueError(f"{code} {name!r} = {value!r}: too large") from None
 
 
-def set_fx_type(scene: Scene, slot: int, code: str) -> None:
+def set_fx_type(scene: Scene | Draft, slot: int, code: str) -> None:
     """Switch a slot's effect type and reset its parameters to the desk's defaults, as
     the console does; slots 5-8 take only the side-rack types."""
     if code not in FX_TYPES:
@@ -202,21 +203,18 @@ def set_fx_type(scene: Scene, slot: int, code: str) -> None:
     par = scene.get(f"/fx/{slot}/par")
     if tline is None or par is None:
         raise KeyError(f"no /fx/{slot}")
-    tline.args = [code]
-    tline.rebuild()
-    par.args = fx_defaults(code)
-    par.rebuild()
+    tline.set_args([code], resize=True)
+    par.set_args(fx_defaults(code), resize=True)
 
 
-def set_fx_source(scene: Scene, slot: int, left: str, right: str | None = None) -> None:
+def set_fx_source(scene: Scene | Draft, slot: int, left: str, right: str | None = None) -> None:
     ln = scene.get(f"/fx/{slot}/source")
     if ln is None:
         raise KeyError(f"/fx/{slot} has no source line (slots 5-8 are inserts)")
     for tok in (left, right or left):
         if tok not in FX_SOURCES:
             raise ValueError(f"FX source must be one of {', '.join(FX_SOURCES)}, got {tok!r}")
-    ln.args = [left, right or left]
-    ln.rebuild()
+    ln.set_args([left, right or left], resize=True)
 
 
 def set_fx_params(scene: Scene, slot: int, values: dict[str, float | int | str]) -> dict[str, str]:
@@ -225,7 +223,7 @@ def set_fx_params(scene: Scene, slot: int, values: dict[str, float | int | str])
     exactly as the desk writes it, else ValueError naming them. A number parameter takes a
     finite number or a string that reads as one (the desk's ``7k2`` included), else
     ValueError; an integer too large for a float is a ValueError for any parameter. Every
-    value is checked before any is written."""
+    value, and the ``par`` line's length, is checked before any is written."""
     tline = scene.get(f"/fx/{slot}")
     if not tline or not tline.args:
         raise KeyError(f"no /fx/{slot}")
@@ -249,8 +247,10 @@ def set_fx_params(scene: Scene, slot: int, values: dict[str, float | int | str])
             value = _number(code, name, default, value)
         written[name] = format_like(default, value)
         _check_range(code, name, written[name])
+    draft = Draft(scene)
     for name, tok in written.items():
-        set_fx_param(scene, slot, name, tok)
+        set_fx_param(draft, slot, name, tok)
+    draft.write()
     return written
 
 
@@ -273,17 +273,17 @@ def extract_fx(scene: Scene, slot: int, name: str) -> str:
 
 def apply_fx(scene: Scene, slot: int, text: str, *, source: bool = False) -> str:
     """Load an effect preset into a slot: type and parameters, and the source only when
-    asked (the console's library load leaves the source alone)."""
+    asked (the console's library load leaves the source alone); all or nothing."""
     body = {ln.path: ln for ln in Scene.parse(text).lines if ln.path in ("type", "source", "par")}
     if "type" not in body or "par" not in body:
         raise ValueError("not an effect preset: needs `type` and `par` lines")
     if not body["type"].args:
         raise ValueError("not an effect preset: its `type` line names no type")
     code = body["type"].args[0]
-    set_fx_type(scene, slot, code)
-    par = scene.get(f"/fx/{slot}/par")
-    par.args = body["par"].args
-    par.rebuild()
-    if source and "source" in body and scene.get(f"/fx/{slot}/source") is not None:
-        set_fx_source(scene, slot, *body["source"].args[:2])
+    draft = Draft(scene)
+    set_fx_type(draft, slot, code)
+    draft.get(f"/fx/{slot}/par").set_args(body["par"].args, resize=True)
+    if source and "source" in body and draft.get(f"/fx/{slot}/source") is not None:
+        set_fx_source(draft, slot, *body["source"].args[:2])
+    draft.write()
     return code

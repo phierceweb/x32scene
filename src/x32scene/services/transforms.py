@@ -11,6 +11,7 @@ from collections.abc import Sequence
 
 from ..model import HEADER_RE, Line, Scene
 from .channelfx import link_targets
+from .draft import Draft
 from .stagebox import move_input_to_stagebox, move_inputs_to_stagebox  # noqa: F401
 from ..tables import bus_to_tap, headamp_index, strip_path
 
@@ -65,8 +66,9 @@ def headamp_fields_ok(args: Sequence[str]) -> bool:
 
 def set_headamp_index(scene: Scene, idx: int, gain_db: float | None = None,
                       phantom: bool | None = None) -> None:
-    """Set analog gain and/or +48V on a raw ``/headamp/NNN`` index."""
-    line = scene.get(_ha(idx))
+    """Set analog gain and/or +48V on a raw ``/headamp/NNN`` index, both or neither."""
+    draft = Draft(scene)
+    line = draft.get(_ha(idx))
     if line is None:
         raise KeyError(f"no /headamp/{idx:03d}")
     if gain_db is not None:
@@ -76,6 +78,7 @@ def set_headamp_index(scene: Scene, idx: int, gain_db: float | None = None,
         line.set_arg(0, f"{gain_db:+.1f}")
     if phantom is not None:
         line.set_arg(1, "ON" if phantom else "OFF")
+    draft.write()
 
 
 def set_headamp(scene: Scene, kind: str, n: int, gain_db: float | None = None,
@@ -113,7 +116,7 @@ def parse_level(v: float | str) -> float:
 _DCA_PATHS = frozenset(f"/dca/{n}" for n in range(1, 9))
 
 
-def _mix_line(scene: Scene, strip: int | str) -> tuple[str, "Line"]:
+def _mix_line(scene: Scene | Draft, strip: int | str) -> tuple[str, "Line"]:
     path = strip_path(strip)
     if path.startswith("/dca/"):
         # a DCA's level lives on the strip line itself; without the exact match, deeper
@@ -129,11 +132,14 @@ def _mix_line(scene: Scene, strip: int | str) -> tuple[str, "Line"]:
 def set_fader(scene: Scene, strip: int | str, level_db: float, *,
               linked: bool | None = None) -> list[str]:
     """Set a strip's fader (works for /dca/N too). On a stereo-linked pair with
-    fader/mute link on, mirrors to the partner strip unless linked=False."""
+    fader/mute link on, mirrors to the partner strip unless linked=False; a refusal on
+    either side writes neither."""
     tok = fmt_level(level_db)
     paths = link_targets(scene, strip, "fdrmute", linked)
+    draft = Draft(scene)
     for p in paths:
-        _mix_line(scene, p)[1].set_arg(1, tok)
+        _mix_line(draft, p)[1].set_arg(1, tok)
+    draft.write()
     return paths
 
 
@@ -141,10 +147,12 @@ def set_mute(scene: Scene, strip: int | str, mute: bool = True, *,
              linked: bool | None = None) -> list[str]:
     """Mute/unmute a strip — the /mix ON flag is the mute state (OFF = muted). On a
     stereo-linked pair with fader/mute link on, mirrors to the partner strip unless
-    linked=False."""
+    linked=False; a refusal on either side writes neither."""
     paths = link_targets(scene, strip, "fdrmute", linked)
+    draft = Draft(scene)
     for p in paths:
-        _mix_line(scene, p)[1].set_arg(0, "OFF" if mute else "ON")
+        _mix_line(draft, p)[1].set_arg(0, "OFF" if mute else "ON")
+    draft.write()
     return paths
 
 
@@ -200,14 +208,14 @@ def route_output_from_bus(scene: Scene, out: int, bus: int) -> None:
 
 def port_output_routing(src: Scene, dst: Scene) -> int:
     """Copy the physical-output routing (main/aux: tap, tap point, polarity) from
-    ``src`` to ``dst``, leaving /delay lines alone. Returns output lines changed."""
-    changed = 0
+    ``src`` to ``dst``, leaving /delay lines alone, all or nothing. Returns output lines
+    changed."""
+    changed, draft = 0, Draft(dst)
     for ln in [*src.find("/outputs/main/"), *src.find("/outputs/aux/")]:
         if ln.path.endswith("/delay"):
             continue
-        d = dst.get(ln.path)
-        if d is not None and d.args != ln.args:
-            d.args = list(ln.args)
-            d.rebuild()
-            changed += 1
+        d = draft.get(ln.path)
+        if d is not None:
+            changed += d.set_args(ln.args, resize=True)
+    draft.write()
     return changed
