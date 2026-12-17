@@ -4,8 +4,8 @@ read the file back, and write again until the desk holds it.
 A ``/`` root write sets any node from its scene line, the desk's actions and preferences
 included, and ignores every recall scope. So only the parameters a scene or snippet carries
 are written, never a group the file's own header leaves out. A line can go missing on the
-way, and the desk keeps some values on its own grid, so nothing is believed until it is read
-back.
+way, so nothing is believed until it is read back; a value the desk keeps on its own steps
+(``tables_steps``) is held there, and listed.
 """
 
 from __future__ import annotations
@@ -17,6 +17,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 
 from ..model import Line, Scene
+from ..tables_steps import nearest_step
 from . import osc, osc_pull
 from .diff import Change
 from .headers import decode_header
@@ -27,6 +28,7 @@ GAP = 0.01        # between writes, doubled each pass
 SETTLE = 0.5      # after a line the desk answers with writes of its own (an FX type resets
                   # the slot's par; a link copies and pans the pair for ~0.1 s), before ours
 READ_BACK = 0.2   # after the last write of a pass, before the desk is asked
+_MAIN_ON = re.compile(r"^(/(?:ch|auxin|fxrtn|bus|mtx)/\d\d|/main/(?:st|m))/mix(?:/on)?$")
 _SETTLES = re.compile(r"^/(fx/[1-8]|config/(ch|aux|fx|bus|mtx)link)$")
 SCENE_ROOTS = frozenset({"config", "ch", "auxin", "fxrtn", "bus", "mtx", "main", "dca", "fx",
                          "outputs", "headamp"})
@@ -67,12 +69,34 @@ def refuse_unloadable(target: Scene) -> None:
 
 
 @dataclass
+class LoadPlan:
+    """What a load would write on its first pass, from the desk's answers to the first read."""
+
+    live: Scene                   # the desk's lines for the file's paths
+    writes: list[Change]          # the desk's line (None: not answered) -> the file's, in file order
+    unanswered: list[str]         # paths the desk did not answer, kept ones included
+    kept: list[tuple[str, list[str]]] = field(default_factory=list)   # (what, paths) never written
+
+    @property
+    def head_amps(self) -> list[Change]:
+        return [c for c in self.writes if c.path.startswith("/headamp/")]
+
+    @property
+    def unmutes(self) -> list[str]:
+        """The strips whose ``mix/on`` is OFF on the desk and ON in the file."""
+        return [m[1] for c in self.writes if (m := _MAIN_ON.match(c.path)) and c.before
+                and Line.parse(c.before).args[:1] == ["OFF"]
+                and Line.parse(c.after).args[:1] == ["ON"]]
+
+
+@dataclass
 class LoadResult:
     passes: list[list[str]] = field(default_factory=list)   # the paths written, per pass
     stuck: list[Change] = field(default_factory=list)       # file line -> the desk's, after the last pass
     unanswered: list[str] = field(default_factory=list)     # not verified: a read missed it
     kept: list[tuple[str, list[str]]] = field(default_factory=list)   # (what, paths) left as the desk holds them
     moved: list[Change] = field(default_factory=list)       # kept paths that changed during the load
+    rounded: list[Change] = field(default_factory=list)     # file line -> the desk's, held on its nearest steps
     error: str | None = None      # the desk stopped answering, or a send failed, after writes went out
     interrupted: bool = False     # Ctrl-C after writes went out
 
@@ -87,8 +111,11 @@ class LoadResult:
 
 
 def holds(desk: Line | None, want: Line) -> bool:
-    """The desk's line carries the file's values; the padding is the desk's own."""
-    return desk is not None and desk.args == want.args
+    """The desk's line carries each of the file's values, as the file spells it or as the
+    desk's step nearest it; the padding is the desk's own."""
+    return desk is not None and len(desk.args) == len(want.args) and all(
+        have == arg or have == nearest_step(want.path, want.args, i)
+        for i, (have, arg) in enumerate(zip(desk.args, want.args, strict=True)))
 
 
 def _resolve_keep(keep: Keep, target: Scene, live: Scene, ip: str, port: int,
@@ -104,6 +131,27 @@ def _resolve_keep(keep: Keep, target: Scene, live: Scene, ip: str, port: int,
         return keep.resolve(target, desk)
     except ValueError as e:
         raise Unloadable(str(e)) from None
+
+
+def plan_load(target: Scene, ip: str, *, port: int = osc.X32_PORT, timeout: float = 0.5,
+              keep: Keep | None = None) -> LoadPlan:
+    """The first pass of ``load_scene`` without the writes: reads the desk and lists every
+    line of ``target`` it does not hold, outside what ``keep`` names. Raises as
+    ``load_scene`` does before it writes."""
+    try:
+        refuse_unloadable(target)
+        if keep is not None:
+            keep.check(target)
+    except ValueError as e:
+        raise Unloadable(str(e)) from None
+    want = {ln.path: ln for ln in target.lines if ln.path.startswith("/")}
+    # fail_fast=1: a single silent path probes the desk, so a one-line file never writes blind
+    live, missing = osc_pull.pull_scene_like(target, ip, port=port, timeout=timeout, fail_fast=1)
+    resolved = [] if keep is None else _resolve_keep(keep, target, live, ip, port, timeout)
+    kept = {p for _, ps in resolved for p in ps}
+    writes = [Change(p, desk.raw if (desk := live.get(p)) else None, ln.raw)
+              for p, ln in want.items() if p not in kept and not holds(live.get(p), ln)]
+    return LoadPlan(live, writes, list(dict.fromkeys("/" + p for p in missing)), resolved)
 
 
 def load_scene(target: Scene, ip: str, *, port: int = osc.X32_PORT, timeout: float = 0.5,
@@ -122,22 +170,12 @@ def load_scene(target: Scene, ip: str, *, port: int = osc.X32_PORT, timeout: flo
     answering, a failed send or Ctrl-C after writes went out ends the load with ``error``
     or ``interrupted`` set on the result, its passes kept."""
     sleep = sleep or time.sleep
-    try:
-        refuse_unloadable(target)
-        if keep is not None:
-            keep.check(target)
-    except ValueError as e:
-        raise Unloadable(str(e)) from None
+    plan = plan_load(target, ip, port=port, timeout=timeout, keep=keep)
     want = {ln.path: ln for ln in target.lines if ln.path.startswith("/")}
-    # fail_fast=1: a single silent path probes the desk, so a one-line file never writes blind
-    live, missing = osc_pull.pull_scene_like(target, ip, port=port, timeout=timeout, fail_fast=1)
-    unknown = {"/" + p for p in missing}
-    result = LoadResult()
-    kept: set[str] = set()
-    if keep is not None:
-        result.kept = _resolve_keep(keep, target, live, ip, port, timeout)
-        kept = {p for _, ps in result.kept for p in ps}
-    todo = [p for p in want if p not in kept and not holds(live.get(p), want[p])]
+    live, unknown = plan.live, set(plan.unanswered)
+    result = LoadResult(kept=plan.kept)
+    kept = {p for _, ps in plan.kept for p in ps}
+    todo = [c.path for c in plan.writes]
     got: dict[str, Line] = {}
     gap = GAP
     try:
@@ -168,10 +206,13 @@ def load_scene(target: Scene, ip: str, *, port: int = osc.X32_PORT, timeout: flo
         result.interrupted = True
         return result
     result.stuck = [Change(p, want[p].raw, got[p].raw) for p in todo if p in got]
-    last = got if result.passes else {p: ln for p in kept if (ln := live.get(p)) is not None}
+    last = got if result.passes else {p: ln for p in want if (ln := live.get(p)) is not None}
+    result.rounded = [Change(p, ln.raw, last[p].raw) for p, ln in want.items()
+                      if p in last and p not in kept and p not in todo
+                      and last[p].args != ln.args]
     result.moved = [Change(p, was.raw, last[p].raw) for p in want
                     if p in kept and p in last and (was := live.get(p)) is not None
-                    and not holds(last[p], was)]
+                    and last[p].args != was.args]
     result.unanswered += [p for p in todo if p not in got]
     result.unanswered += [p for p in want if p in kept
                           and (p not in last or live.get(p) is None)]

@@ -10,6 +10,7 @@ import unittest
 
 from x32scene import Scene
 from x32scene.services import routing_edit as RT
+from x32scene.services import routing_userpatch as UP
 from x32scene.services.routing import record_map
 from x32scene.services.routing_out import user_out_readers
 from x32scene.tables import decode_out_source
@@ -27,7 +28,7 @@ class EncodeOutSourceTest(unittest.TestCase):
     def test_every_word_record_map_prints_encodes_back(self):
         for n in range(209):
             with self.subTest(n=n):
-                self.assertEqual(RT.encode_out_source(decode_out_source(n)), n)
+                self.assertEqual(UP.encode_out_source(decode_out_source(n)), n)
 
     def test_short_words_and_numbers(self):
         cases = {"off": 0, "local 5": 5, "aes50-a 3": 35, "AES50-B 12": 92, "card 7": 135,
@@ -36,7 +37,7 @@ class EncodeOutSourceTest(unittest.TestCase):
                  "monitor l": 207, "Monitor  R": 208, 208: 208, "169": 169, 0: 0}
         for word, n in cases.items():
             with self.subTest(word=word):
-                self.assertEqual(RT.encode_out_source(word), n)
+                self.assertEqual(UP.encode_out_source(word), n)
 
     def test_refusals(self):
         cases = (("bus 9", "unknown user-out source"), ("output 17", "output sources run 1-16"),
@@ -46,38 +47,38 @@ class EncodeOutSourceTest(unittest.TestCase):
         for value, why in cases:
             with self.subTest(value=value):
                 with self.assertRaises(ValueError) as cm:
-                    RT.encode_out_source(value)
+                    UP.encode_out_source(value)
                 self.assertIn(why, str(cm.exception))
 
 
 class RecordSlotTest(unittest.TestCase):
     def test_uout_blocks_resolve_track_to_slot(self):
         sc = Scene.load(EXAMPLE)
-        self.assertEqual([RT.record_slot(sc, t) for t in (1, 5, 8, 9, 32)], [1, 5, 8, 9, 40])
+        self.assertEqual([UP.record_slot(sc, t) for t in (1, 5, 8, 9, 32)], [1, 5, 8, 9, 40])
 
     def test_an_offset_block_names_its_own_first_slot(self):
         sc = Scene.load(EXAMPLE)
         RT.set_routing(sc, "CARD", {"1-8": "UOUT41-48", "25-32": "UOUT9-16"})
-        self.assertEqual(RT.record_slot(sc, 2), 42)
-        self.assertEqual(RT.record_slot(sc, 32), 16)
+        self.assertEqual(UP.record_slot(sc, 2), 42)
+        self.assertEqual(UP.record_slot(sc, 32), 16)
 
     def test_a_non_uout_block_is_refused_naming_its_token(self):
         sc = Scene.load(EXAMPLE_ALT)
         with self.assertRaises(ValueError) as cm:
-            RT.record_slot(sc, 3)
+            UP.record_slot(sc, 3)
         self.assertIn("CARD block 1-8 is AN1-8, not a UOUT block", str(cm.exception))
-        self.assertEqual(RT.record_slot(sc, 9), 9)
+        self.assertEqual(UP.record_slot(sc, 9), 9)
 
     def test_track_range_and_missing_lines(self):
         sc = Scene.load(EXAMPLE)
         for bad in (0, 33, True, "5"):
             with self.subTest(track=bad):
                 with self.assertRaises(ValueError):
-                    RT.record_slot(sc, bad)
+                    UP.record_slot(sc, bad)
         no_card = Scene.parse("\n".join(ln.raw for ln in sc.lines
                                         if ln.path != "/config/routing/CARD") + "\n")
         with self.assertRaises(KeyError):
-            RT.record_slot(no_card, 1)
+            UP.record_slot(no_card, 1)
 
 
 class SetRecordTest(unittest.TestCase):
@@ -89,14 +90,14 @@ class SetRecordTest(unittest.TestCase):
         for word, words in cases.items():
             with self.subTest(word=word):
                 sc = Scene.load(EXAMPLE)
-                self.assertEqual(RT.set_record(sc, 5, word), words)
+                self.assertEqual(UP.set_record(sc, 5, word), words)
                 self.assertEqual(record_map(sc)[4], (5, words))
 
     def test_writes_one_token_of_one_line_and_round_trips(self):
         before, sc = Scene.load(EXAMPLE), Scene.load(EXAMPLE)
         RT.set_routing(before, "CARD", {"9-16": "UOUT41-48"})
         RT.set_routing(sc, "CARD", {"9-16": "UOUT41-48"})
-        RT.set_record(sc, 10, "Output 3")
+        UP.set_record(sc, 10, "Output 3")
         self.assertEqual(_changed(before, sc), ["/config/userrout/out"])
         old, new = before.get("/config/userrout/out").args, sc.get("/config/userrout/out").args
         self.assertEqual([i for i, (a, b) in enumerate(zip(old, new, strict=True)) if a != b], [41])
@@ -112,7 +113,7 @@ class SetRecordTest(unittest.TestCase):
         for track, source in ((1, "Output 1"), (9, "bus 9"), (40, "off")):
             with self.subTest(track=track):
                 with self.assertRaises(ValueError):
-                    RT.set_record(sc, track, source)
+                    UP.set_record(sc, track, source)
                 self.assertEqual(sc.dump(), text)
 
     def test_readers_name_every_block_that_reads_a_slot(self):

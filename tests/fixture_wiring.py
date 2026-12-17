@@ -8,7 +8,8 @@ a direct block, 25-28 through user-in slots). Every value is invented for the fi
 
 from __future__ import annotations
 
-from x32scene.services.routing_edit import encode_input_source, encode_out_source
+from x32scene.services.routing_edit import encode_input_source
+from x32scene.services.routing_userpatch import encode_out_source
 
 Edits = dict[tuple[str, int], object]
 

@@ -12,7 +12,7 @@ from ._cli_files import (clean, load_checked, read_checked, refuse_overwrite, wr
                          write_into)
 from ._cli_inplace import IN_PLACE, apply_edit
 from ._cli_presets import run_extract_library
-from ._cli_record import RECORD_COMMANDS, run_record
+from ._cli_record import USER_PATCH_COMMANDS, run_user_patch
 from ._cli_snippet import snippet_name, warn_name
 from ._cli_sends import SEND_COMMANDS, run_send_tap
 
@@ -36,7 +36,7 @@ EDIT_COMMANDS = frozenset({"set-comp", "set-gate", "set-lowcut", "set-eq", "set-
                            "band-setup", "port-iem", "set-fx", "extract-fx", "apply-fx",
                            "set-routing", "set-input", "set-output", "extract-routing",
                            "apply-routing", "show-build", "transplant", "move-inputs",
-                           "set-bus-link"}) | SEND_COMMANDS | RECORD_COMMANDS
+                           "set-bus-link"}) | SEND_COMMANDS | USER_PATCH_COMMANDS
 
 
 def cmd_port_iem(src: Scene, dst: Scene, out: str) -> None:
@@ -101,8 +101,8 @@ def run_edit(args) -> int:
         return 0
     if args.cmd in SEND_COMMANDS:
         return run_send_tap(args)
-    if args.cmd in RECORD_COMMANDS:
-        return run_record(args)
+    if args.cmd in USER_PATCH_COMMANDS:
+        return run_user_patch(args)
     if args.cmd in IN_PLACE:
         inputs = ([args.scene, args.preset]
                   if args.cmd in ("apply-preset", "apply-fx", "apply-routing") else [args.scene])

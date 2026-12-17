@@ -87,6 +87,9 @@ def _add_live(sub) -> None:
     s.add_argument("--keep", action="append", metavar="GLOB",
                    help="leave the lines matching this path pattern as the desk holds "
                         "them, such as '/ch/29/*' (repeatable)")
+    s.add_argument("--dry-run", action="store_true",
+                   help="read the desk and print the lines a load would write, head amps and "
+                        "strips whose mix/on goes ON first; nothing is written")
     s.add_argument("--json", action="store_true")
     s = sub.add_parser("pull",
                        help="pull the running desk's state via OSC (paths from a reference scene)")

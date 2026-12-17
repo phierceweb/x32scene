@@ -9,12 +9,15 @@ from tests.setter_inputs import (
 )
 from x32scene import Scene
 from x32scene.services import (
-    buslink, fx, iem, presets, routing_edit, stagebox, stripmove, transforms, transplant,
+    buslink, fx, iem, presets, routing_edit, routing_userpatch, stagebox, stripmove, transforms,
+    transplant,
 )
 from x32scene.tables import OUTPUT_BANKS, ROUTING_BLOCKS, routing_block_names, routing_vocab
 from x32scene.tables_fx import FX_ENUM_VALUES, FX_TYPES
 
 NAMES, BAD_NAMES = ("", "A", "Two words", "%1", "é"), ('a"b', "a\nb", "a\rb")
+MIX_LINES = ["/mix/on ON", "/mix/fader -4.8", "/mix/st ON", "/mix/pan +0", "/mix/mono OFF", "/mix/mlevel -oo"]
+CHN_SPLIT = [new for ln in CHN for new in (MIX_LINES if ln.startswith("/mix ") else [ln])]
 ANY_LEVEL = [-INF, -90, 10, 0.0, -7.9]
 
 
@@ -212,7 +215,7 @@ def set_output(a):
 @setter
 def set_record(a):
     track, source = a(range(1, 33), (0, 33)), a((0, 208, "Output 9", "off"), (209, "x", True))
-    return Call(lambda sc: routing_edit.set_record(sc, track, source), "/config/userrout/out",
+    return Call(lambda sc: routing_userpatch.set_record(sc, track, source), "/config/userrout/out",
                 "/config/routing/CARD")
 
 
@@ -257,7 +260,7 @@ def move_inputs_to_stagebox(a):
 @setter
 def apply_preset(a):
     ch = a(range(1, 33), (0, 33))
-    text = damaged_text(a, CHN, *a.rnd.choice((
+    text = damaged_text(a, a.rnd.choice((CHN, CHN_SPLIT)), *a.rnd.choice((
         (r"\S+", 0.6), (r"/(?:mix|eq|dyn).*", 0.9, ("quote", "open")))))
     scopes = a.rnd.choice((None, None, ["eq"], ["config", "headamp"], ["sends"]))
     a.valid &= scopes is None
@@ -276,11 +279,12 @@ def permute_channels(a):
 
 @setter
 def transplant_(a):
-    what = a.rnd.choice(("buses", "globs", "channels"))
+    what = a.rnd.choice(("buses", "globs", "channels", "both"))
     ch = a.rnd.randint(1, 31)
     kw = {"buses": {"buses": [a(range(1, 17), (0, 17))]},
           "globs": {"globs": [f"/ch/{ch:02d}/mix*", "/headamp/00*"]},
-          "channels": {"globs": ["/dca/*"], "channels": [ch, a((ch + 1,), (33,))]}}[what]
+          "channels": {"globs": ["/dca/*"], "channels": [ch, a((ch + 1,), (33,))]},
+          "both": {"buses": [a.rnd.randint(1, 16)], "channels": [ch, a((ch + 1,), (33,))]}}[what]
     src = Scene.parse(damaged_text(a, a.rnd.choice((ALT, BASE)), r"/(?:ch/\d\d|dca/\d)/(?:config|mix.*)|/headamp/00\d", 0.6))
     return Call(lambda sc: transplant.transplant(src, sc, **kw),
                 r"/bus/.*|/(?:ch|auxin|fxrtn)/\d\d(?:/.*)?|/headamp/\d+|/dca/.*", LINK_READS,

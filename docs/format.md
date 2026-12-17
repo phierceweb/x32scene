@@ -239,6 +239,30 @@ preset.
 Frequencies use **"k" notation above 1 kHz**, where `k` replaces the decimal point:
 `85.3` = 85.3 Hz, `4k37` = 4.37 kHz, `10k02` = 10.02 kHz.
 
+### The steps the desk keeps
+
+On a channel strip the desk keeps these fields on fixed steps and moves a value between two
+of them to the nearest, measured on the field's own scale; halfway between two steps goes
+up, as seen on `range` and `attack`.
+
+| Field | From | To | Steps | Scale | Printed as |
+|---|---|---|---|---|---|
+| gate `thr` | −80 | 0 dB | 0.5 dB | linear | `-40.5` |
+| gate `range` | 3 | 60 dB | 1 dB | linear | `20.0` |
+| gate and dynamics `attack` | 0 | 120 ms | 1 ms | linear | `15` |
+| gate and dynamics `hold` | 0.02 | 2000 ms | 101 values | log | four characters, cut: `0.50`, `25.1`, `1261` |
+| gate and dynamics `release` | 5 | 4000 ms | 101 values | log | `101` |
+| dynamics `thr` | −60 | 0 dB | 0.5 dB | linear | `-20.5` |
+| dynamics `mgain` | 0 | 24 dB | 0.5 dB | linear | four characters: `2.50`, `14.5` |
+| EQ `freq` | 20 | 20 000 Hz | 201 values | log | `202.3`; from 1 kHz cut to two decimals, `4k37` |
+| EQ `gain` | −15 | 15 dB | 0.25 dB | linear | five characters, cut: `+4.75`, `+14.7` |
+| EQ `Q` | 10 | 0.3 | 72 values | log | `2.6`, `10` |
+| `/preamp` low-cut `freq` | 20 | 400 Hz | 101 values | log | `79` |
+
+The steps are published. Typed values across each range were written to a channel strip and
+read back on firmware 4.06, and every one matched. The published table also has steps for the
+other strips and for other fields, such as dynamics `mix`; `load` uses only the ones above.
+
 ### Group membership
 
 ```

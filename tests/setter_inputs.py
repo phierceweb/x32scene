@@ -8,7 +8,7 @@ import re
 from dataclasses import dataclass
 
 from tests.edit_inputs import BASE, LINKS
-from x32scene.services import channelfx, groups, iem, transforms
+from x32scene.services import channelfx, groups, iem, routing_userpatch, transforms
 
 FIX = os.path.join(os.path.dirname(__file__), "fixtures")
 BAD_TOKENS = ('a"b', '"X"0', "x", "", "%01", "%2", "٣", "-1", "ON", "1e9", '""', "UOUT9", "99")
@@ -204,6 +204,15 @@ def set_fader(a):
     return Call(lambda sc: transforms.set_fader(sc, strip, level, linked=linked),
                 pair(strip) + "(?:/mix)?", LINK_READS, note=f"{strip} {level} {linked}",
                 aim=(partner(strip) + "/mix", ("drop", "cut"), 1))
+
+
+@setter
+def set_user_in(a):
+    slot = a(range(1, 33), (0, 33, -1, True, "3", 2.0))
+    source = a((0, 168, 45, "local 5", "aes50-a 13", "AES50-B 48", "card 7", "aux 2", "off"),
+               (-1, 169, "local 33", "aes50-c 1", "x", "", True, None))
+    return Call(lambda sc: routing_userpatch.set_user_in(sc, slot, source),
+                "/config/userrout/in", note=f"{slot!r} {source!r}")
 
 
 SETTERS.update({

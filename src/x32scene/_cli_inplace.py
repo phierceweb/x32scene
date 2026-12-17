@@ -7,7 +7,7 @@ from pw_foundation.exceptions import InvalidInputError
 
 from ._cli_files import read_lf
 from ._cli_presets import apply_preset_edit
-from ._cli_record import RECORD_COMMANDS, record_edit
+from ._cli_record import USER_PATCH_COMMANDS, user_patch_edit
 from ._cli_sends import SEND_COMMANDS, send_tap_edit
 from .model import Scene
 from .services import channelfx as _cfx
@@ -39,7 +39,8 @@ def require_a_knob(args) -> None:
 IN_PLACE = frozenset({"set-comp", "set-gate", "set-lowcut", "set-eq", "set-fader",
                       "set-mute", "set-dca", "set-mute-group", "set-pan", "set-assign",
                       "rename", "apply-preset", "set-fx", "apply-fx",
-                      "set-routing", "set-input", "set-output", "apply-routing"}) | SEND_COMMANDS | RECORD_COMMANDS
+                      "set-routing", "set-input", "set-output", "apply-routing"}
+                     ) | SEND_COMMANDS | USER_PATCH_COMMANDS
 
 
 def apply_edit(sc: Scene, args) -> str:
@@ -124,8 +125,8 @@ def apply_edit(sc: Scene, args) -> str:
         return f"{args.bank} {args.n:02d}: {words}"
     elif args.cmd in SEND_COMMANDS:
         return send_tap_edit(sc, args, linked)
-    elif args.cmd in RECORD_COMMANDS:
-        return record_edit(sc, args)
+    elif args.cmd in USER_PATCH_COMMANDS:
+        return user_patch_edit(sc, args)
     elif args.cmd == "apply-routing":
         keys = _rt.apply_routing(sc, read_lf(args.preset), args.bank)
         return f"applied routing banks {', '.join(keys)}"

@@ -53,7 +53,7 @@ class LoadCliTest(unittest.TestCase):
 
     def test_a_value_the_desk_will_not_take_exits_1_and_shows_both_lines(self):
         want = "/ch/01/eq/1 PEQ 200.0 +0.00 2.0"
-        held = "/ch/01/eq/1 PEQ 202.3 +0.00 2.0"
+        held = "/ch/01/eq/1 PEQ 209.4 +0.00 2.0"
         path = self.file("a.scn", edited(ch_01_eq_1=want))
         rc, out, _ = self.run_load(Desk(snap={"/ch/01/eq/1": held}), path, "--passes", "2")
         self.assertEqual(rc, 1)
@@ -101,7 +101,7 @@ class LoadCliTest(unittest.TestCase):
     def test_json_carries_the_passes_the_stuck_lines_and_the_unanswered(self):
         import json
         want = "/ch/01/eq/1 PEQ 200.0 +0.00 2.0"
-        held = "/ch/01/eq/1 PEQ 202.3 +0.00 2.0"
+        held = "/ch/01/eq/1 PEQ 209.4 +0.00 2.0"
         path = self.file("a.scn", edited(ch_01_eq_1=want, headamp_000=GAIN_UP,
                                          extra='/ch/33/config "Ghost" 1 YE 33'))
         rc, out, _ = self.run_load(Desk(snap={"/ch/01/eq/1": held}, lacks=["/ch/33/config"]),

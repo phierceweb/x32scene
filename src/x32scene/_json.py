@@ -21,7 +21,7 @@ from .services.matrix import Matrix
 from .services import groups as _groups
 from .services import routing as _routing
 from .services.diff import Change
-from .services.load import LoadResult
+from .services.load import LoadPlan, LoadResult
 from .services.preflight import Finding
 from .services import preset_library as _presetlib
 from .tables import ROUTING_BLOCKS, SOURCE_DOMAINS, decode_tap, routing_block_names, routing_vocab
@@ -206,9 +206,22 @@ def watch_summary_doc(summary: Summary, end: Scene, out: str | None, snip: Snipp
                 "skipped": snip.skipped if snip else []}}
 
 
-def load_doc(path: str, result: LoadResult) -> dict:
+def load_plan_doc(path: str, plan: LoadPlan) -> dict:
+    """``before`` is the desk's line, None for a path it did not answer, ``after`` the file's."""
+    return {"file": path, "dry_run": True, "writes": diff_doc(plan.writes)["changes"],
+            "head_amps": diff_doc(plan.head_amps)["changes"], "unmutes": plan.unmutes,
+            "unanswered": list(plan.unanswered), "kept": _kept_doc(plan.kept)}
+
+
+def _kept_doc(kept: list[tuple[str, list[str]]]) -> list[dict]:
+    return [{"what": w, "paths": list(ps)} for w, ps in kept]
+
+
+def load_doc(path: str, result: LoadResult, target: Scene | None = None) -> dict:
+    """With ``target``, the file loaded, each rounded line carries its named fields."""
     return {"file": path, "ok": result.ok, "passes": result.passes, "written": result.written,
             "stuck": diff_doc(result.stuck)["changes"], "unanswered": list(result.unanswered),
-            "kept": [{"what": w, "paths": list(ps)} for w, ps in result.kept],
+            "kept": _kept_doc(result.kept),
             "moved": diff_doc(result.moved)["changes"],
+            "rounded": diff_doc(result.rounded, target)["changes"],
             "error": result.error, "interrupted": result.interrupted}

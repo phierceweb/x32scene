@@ -106,6 +106,7 @@ class BooleanIsNeverANumberTest(unittest.TestCase):
 
     def test_the_encoders_refuse_one_directly(self):
         from x32scene.services import routing_edit as rt
+        from x32scene.services import routing_userpatch as up
         for value in (True, False):
             with self.subTest(value=value):
                 with self.assertRaises(ValueError):
@@ -113,7 +114,7 @@ class BooleanIsNeverANumberTest(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     rt.encode_tap(value)
                 with self.assertRaises(ValueError):
-                    rt.encode_out_source(value)
+                    up.encode_out_source(value)
 
     def test_the_scene_is_untouched_by_every_rejected_plan(self):
         for _where, plan in plans_with_a_bool(False):

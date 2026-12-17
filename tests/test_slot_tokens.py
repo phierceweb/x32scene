@@ -140,6 +140,7 @@ class CommandTest(unittest.TestCase):
                                      False, False),
             "set-input": (["5", "local 7", "-o", self.out, "--force"], True, False),
             "move-inputs": (["1:30", "--to", "A", "-o", self.out, "--force"], True, False),
+            "set-user-in": (["20", "local 5", "-o", self.out, "--force"], True, False),
             "set-record": (["20", "local 5", "-o", self.out, "--force"], False, True),
             "apply-preset": (["2", os.path.join(fix, "example.chn"), "-o", self.out, "--force"],
                              True, False),

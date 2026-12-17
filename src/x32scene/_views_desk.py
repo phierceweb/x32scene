@@ -11,10 +11,10 @@ from ._views import _fields_text, by_strip_lines
 from .model import Scene
 from .services import fx as _fx
 from .services.console import console_sections
-from .services.describe import describe
+from .services.describe import describe, strip_label
 from .services.desk import LIB_KINDS, DeskInfo, state_words
 from .services.diff import Change
-from .services.load import LoadResult
+from .services.load import LoadPlan, LoadResult
 from .services.meters import Peaks, fmt_db, slot_names, to_db
 from .services.snippets import Snippet
 from .services.watch import Changed, Summary
@@ -153,28 +153,67 @@ def cmd_watch_no_snippet(snip: Snippet | None, out: str, summary: Summary) -> No
               f"({', '.join(snip.skipped)}); nothing written to {out}")
 
 
+def _kept_line(kept: list[tuple[str, list[str]]]) -> str:
+    return "kept as the desk holds them: " + ", ".join(f"{what} ({len(ps)} line(s))"
+                                                       for what, ps in kept)
+
+
+def _paths_text(paths: list[str]) -> str:
+    return ", ".join(paths[:8]) + (" …" if len(paths) > 8 else "")
+
+
+def cmd_load_plan(plan: LoadPlan, target: Scene, name: str) -> None:
+    """What a load would write: each head-amp change and each strip it would unmute on a line
+    of its own, then every line by strip. A line the desk did not answer shows the file's values."""
+    unread = {c.path: "not answered -> " + " ".join(target.get(c.path).args)
+              for c in plan.writes if c.before is None}
+    for c in plan.head_amps:
+        print(f"head amp: {c.path} {unread.get(c.path) or _fields_text(describe(target, c))}")
+    for strip in plan.unmutes:
+        print(f"unmutes: {strip_label(target, strip)}")
+    if plan.kept:
+        print(_kept_line(plan.kept))
+    held = f"{name} outside the kept lines" if plan.kept else name
+    if plan.writes:
+        print(f"a load of {held} would write {len(plan.writes)} line(s):")
+        for line in by_strip_lines(target, plan.writes, unread=unread):
+            print(line)
+    else:
+        print(f"the desk already holds {held}: a load would write nothing")
+    if unread:
+        print(f"{len(unread)} path(s) the desk did not answer, which a load would write without "
+              f"knowing what they hold: {_paths_text(list(unread))}")
+    if silent := [p for p in plan.unanswered if p not in unread]:
+        print(f"{len(silent)} kept path(s) the desk did not answer: {_paths_text(silent)}")
+    print("dry run: nothing written")
+
+
 def cmd_load(result: LoadResult, target: Scene, name: str, passes: int) -> None:
     """Each pass, then whether the desk holds the file; the head amps written are named,
     since a gain or phantom change is the one a load must not surprise anyone with."""
     for n, paths in enumerate(result.passes, start=1):
         print(f"pass {n}: {len(paths)} line(s) written")
     if result.kept:
-        print("kept as the desk holds them: "
-              + ", ".join(f"{what} ({len(ps)} line(s))" for what, ps in result.kept))
+        print(_kept_line(result.kept))
     held = f"{name} outside the kept lines" if result.kept else name
     if not result.passes and not (result.error or result.interrupted):
         print(f"the desk already holds {held}: nothing written")
     elif result.ok:
         print(f"the desk holds {held}: {result.written} line(s) written in "
               f"{len(result.passes)} pass(es)")
+    if result.rounded:
+        print(f"{len(result.rounded)} line(s) the desk keeps on its own steps, the file's value -> "
+              "the desk's:")
+        for line in by_strip_lines(target, result.rounded):
+            print(line)
     if result.stuck:
         print(f"{len(result.stuck)} path(s) the desk answers with another value after "
               f"{passes} pass(es):")
         for c in result.stuck:
             print(f"  {c.path}\n    - {c.before}\n    + {c.after}")
     if result.unanswered:
-        head = ", ".join(result.unanswered[:8]) + (" …" if len(result.unanswered) > 8 else "")
-        print(f"{len(result.unanswered)} path(s) not read back, so not verified: {head}")
+        print(f"{len(result.unanswered)} path(s) not read back, so not verified: "
+              f"{_paths_text(result.unanswered)}")
     if result.moved:
         print(f"{len(result.moved)} kept path(s) changed during the load, by a copy of a "
               "write or by hand:")

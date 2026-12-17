@@ -11,7 +11,7 @@ import unittest
 
 from x32scene import Scene
 from x32scene.cli import main
-from x32scene.services import routing_edit as RT
+from x32scene.services import routing_userpatch as UP
 
 EXAMPLE = os.path.join(os.path.dirname(__file__), "fixtures", "example.scn")
 MALFORMED = ("UOUT", "UOUT-8", "UOUT0-7", "UOUT3-10", "UOUT49-56")
@@ -40,18 +40,18 @@ class MalformedCardTokenTest(unittest.TestCase):
             for track in (1, 3, 8):
                 with self.subTest(token=tok, track=track):
                     with self.assertRaises(ValueError) as cm:
-                        RT.record_slot(sc, track)
+                        UP.record_slot(sc, track)
                     msg = str(cm.exception)
                     self.assertIn("CARD block 1-8", msg)
                     self.assertIn(repr(tok), msg)
                     self.assertNotIn("invalid literal", msg)
-            self.assertEqual(RT.record_slot(sc, 9), 9)
+            self.assertEqual(UP.record_slot(sc, 9), 9)
 
     def test_set_record_leaves_the_scene_as_it_was(self):
         text = hand_edited("UOUT0-7")
         sc = Scene.parse(text)
         with self.assertRaises(ValueError):
-            RT.set_record(sc, 1, "Output 9")
+            UP.set_record(sc, 1, "Output 9")
         self.assertEqual(sc.dump(), text)
 
     def test_set_record_and_band_setup_write_nothing(self):

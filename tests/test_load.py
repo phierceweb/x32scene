@@ -40,7 +40,7 @@ class LoadServiceTest(unittest.TestCase):
 
     def test_a_value_the_desk_snaps_is_reported_after_the_last_pass(self):
         want = "/ch/01/eq/1 PEQ 200.0 +0.00 2.0"
-        held = "/ch/01/eq/1 PEQ 202.3 +0.00 2.0"
+        held = "/ch/01/eq/1 PEQ 209.4 +0.00 2.0"
         with Desk(snap={"/ch/01/eq/1": held}) as desk:
             r = self.load(desk, edited(ch_01_eq_1=want, headamp_000=GAIN_UP), passes=2)
         self.assertEqual(r.passes, [["/ch/01/eq/1", "/headamp/000"], ["/ch/01/eq/1"]])

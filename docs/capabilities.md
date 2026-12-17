@@ -84,6 +84,7 @@ mirror and take no `--no-link`. The rest address a slot, a channel, an output, a
 | `set-eq STRIP BAND`, `set-lowcut`, `set-comp`, `set-gate` | one EQ band, the low cut, the compressor, the gate, by parameter |
 | `set-fx SLOT` | an effect's type (parameters reset to the desk's own defaults), source, and parameters by name, formatted like the desk's token |
 | `set-input CH` | a channel's input source by name (`"aes50-a 3"`, `"card 7"`), through the slot the scene's input routing reads it on, or a slot number |
+| `set-user-in SLOT SOURCE` | a user-in slot's input source by name (`"aes50-a 13"`, `"card 7"`), for everything that reads the slot; head amps stay where they are |
 | `move-inputs CH:IN… --to A\|B` | a set of channels onto stage-box inputs, each one's head-amp gain and phantom travelling with it (`--no-gain` leaves them); all-or-nothing, and refused when it would also re-source or re-gain a channel it did not name |
 | `set-output BANK N` | an output's source (`"bus 12"`, `"direct out ch 5"`), tap point and polarity |
 | `set-record TRACK SRC` | a USB card record track's source (`"Output 9"`, `"P16 5"`, `"Local input 5"`), written into the user-out slot its card block reads, naming every other destination that slot feeds; refused for a track whose card block is not user-out |
@@ -168,9 +169,13 @@ Nothing here writes to the desk; `watch` only subscribes to its change reports
   paths back and writes again what still differs, three passes by default. A line can go
   missing on the way — over Wi-Fi, X32-Edit's Load left a few sends unwritten per pass —
   so nothing is believed until it is read back; exit 1 names the lines the desk answers
-  with another value, such as a frequency snapped to its grid. It writes only what a scene
-  or snippet carries, and refuses a file whose own header marks a group safe or leaves a
+  with another value. A channel's gate, compressor, EQ or low-cut value the desk keeps on its
+  nearest step (`200.0` as `202.3`) counts as held and is listed
+  ([format.md](format.md#the-steps-the-desk-keeps) names the fields). It writes only what a
+  scene or snippet carries, and refuses a file whose own header marks a group safe or leaves a
   line outside its masks, since a recall would skip those.
+- `load --dry-run` reads the desk, writes nothing and prints what a load would write, with
+  the head-amp changes and the strips whose `mix/on` goes from OFF to ON first.
 - `load --keep-bus N` loads a file but leaves one mix as the desk holds it, both sides of
   a linked pair; `--keep GLOB` does the same for any path pattern. One scene then serves
   either running order of a night, and a mix tweaked live survives the changeover.

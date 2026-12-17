@@ -176,16 +176,17 @@ def cmd_diff_by_strip(a: Scene, b: Scene) -> None:
         print(line)
 
 
-def by_strip_lines(scene: Scene, changes: list[Change], mirrored=frozenset()) -> list[str]:
+def by_strip_lines(scene: Scene, changes: list[Change], mirrored=frozenset(),
+                   unread: dict[str, str] | None = None) -> list[str]:
     """``changes`` in words, one block per strip or section; ``scene`` is the after side.
-    A path in ``mirrored`` is marked ``(mirrored)``."""
+    A path in ``mirrored`` is marked ``(mirrored)``; one in ``unread`` shows the text given."""
     lines, group = [], None
     for d in describe_all(scene, changes):
         if d.group != group:
             group = d.group
             lines.append(d.label)
         mark = "  (mirrored)" if d.path in mirrored else ""
-        lines.append(f"  {d.what:<18} {_fields_text(d)}{mark}")
+        lines.append(f"  {d.what:<18} {(unread or {}).get(d.path) or _fields_text(d)}{mark}")
     return lines
 
 

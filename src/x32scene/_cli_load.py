@@ -18,7 +18,7 @@ from .services import osc as _osc
 def run_load(args) -> int:
     """Exit 2 when the desk does not answer, 1 when a line is not read back as written or a
     kept line changed, 130 on Ctrl-C; after writes went out, both say the desk may hold
-    part of the file."""
+    part of the file. ``--dry-run`` reads the desk and exits 0, whatever a load would write."""
     kind = file_kind(args.file)
     if kind not in (None, "scn", "snp"):
         raise InvalidInputError(f"{args.file}: load takes a scene or a snippet, not a .{kind}")
@@ -29,10 +29,15 @@ def run_load(args) -> int:
         raise InvalidInputError(f"{args.file}: {e}; nothing written") from None
     name = os.path.basename(args.file)
     keep = Keep(buses=args.keep_bus or [], globs=args.keep or [])
+    plan = None
     try:
-        result = _load.load_scene(target, args.ip, port=_osc.X32_PORT, timeout=args.timeout,
-                                  passes=args.passes,
-                                  keep=keep if keep.buses or keep.globs else None)
+        if args.dry_run:
+            plan = _load.plan_load(target, args.ip, port=_osc.X32_PORT, timeout=args.timeout,
+                                   keep=keep if keep.buses or keep.globs else None)
+        else:
+            result = _load.load_scene(target, args.ip, port=_osc.X32_PORT, timeout=args.timeout,
+                                      passes=args.passes,
+                                      keep=keep if keep.buses or keep.globs else None)
     except _load.Unloadable as e:
         raise InvalidInputError(f"{args.file}: {e}; nothing written") from None
     except _osc.OscError as e:
@@ -41,8 +46,14 @@ def run_load(args) -> int:
     except KeyboardInterrupt:
         print("stopped before anything was written", file=sys.stderr)
         return 130
+    if plan is not None:
+        if args.json:
+            _json.dump(_json.load_plan_doc(args.file, plan))
+        else:
+            _vdesk.cmd_load_plan(plan, target, name)
+        return 0
     if args.json:
-        _json.dump(_json.load_doc(args.file, result))
+        _json.dump(_json.load_doc(args.file, result, target))
     else:
         _vdesk.cmd_load(result, target, name, args.passes)
     partial = f"the desk may hold part of {name}; run load again to finish"

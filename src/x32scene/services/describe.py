@@ -45,7 +45,8 @@ def _strip_what(strip: str, bare: str) -> str:
     return bare.strip("/").replace("/", " ").replace("grp", "groups")
 
 
-def _label(scene: Scene, group: str) -> str:
+def strip_label(scene: Scene, group: str) -> str:
+    """``/ch/01`` -> ``ch 01 "Kick"``, named by ``scene``; a section's own name."""
     if not group.startswith("/"):
         return group
     parts = group.split("/")[1:]
@@ -119,7 +120,7 @@ def describe(scene: Scene, change: Change, owners: dict[int, int] | None = None)
     names and effect types); ``owners`` caches the head-amp -> channel map."""
     owners = _headamp_owners(scene) if owners is None else owners
     group, what = _place(scene, change.path, owners)
-    d = Described(change.path, group, _label(scene, group), what)
+    d = Described(change.path, group, strip_label(scene, group), what)
     if change.before is None or change.after is None:
         d.note = "added" if change.before is None else "removed"
         return d

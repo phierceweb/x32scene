@@ -1,21 +1,20 @@
 """Routing edits: the input/output routing banks, a channel's source, an output's source
-and tap, a card record track's source, and routing presets (`.rou`) out and in.
-``routing.py`` is the read side."""
+and tap, and routing presets (`.rou`) out and in. ``routing.py`` is the read side and
+``routing_userpatch.py`` edits the user patch."""
 
 from __future__ import annotations
 
 from ..model import HEADER_WIDTH, Scene, check_token, field_int
 from ..tables import (
     AUX_BANK_USB, OUTPUT_BANKS, OUTPUT_POS, ROUTING_BLOCKS, SLOT_RETURNS, SOURCE_DOMAINS,
-    decode_out_source, decode_source, decode_tap, routing_block_names, routing_vocab,
+    decode_source, decode_tap, routing_block_names, routing_vocab,
 )
 from .draft import Draft
-from .routing import (in_line_fault, input_bank, record_map, resolve_in_slot,
-                      resolve_in_slot_number, slot_number, uout_start)
-from .routing_out import user_out_readers
+from .routing import (in_line_fault, input_bank, resolve_in_slot, resolve_in_slot_number,
+                      slot_number)
 
 ROUTING_PRESET_KEYS = ("IN", "AES50A", "AES50B", "CARD")   # what the console's library holds
-_SOURCE_KINDS = {"off": 0, "local": 1, "an": 1, "local input": 1, "aes50-a": 33, "a": 33,
+SOURCE_KINDS = {"off": 0, "local": 1, "an": 1, "local input": 1, "aes50-a": 33, "a": 33,
                  "aes50a": 33, "aes50-b": 81, "b": 81, "aes50b": 81, "card": 129, "usb": 129,
                  "aux": 161, "aux in": 161}
 _INPUT_BY_NAME = {decode_source(n).lower(): n for n in range(169)}
@@ -55,7 +54,7 @@ def set_routswitch(scene: Scene, mode: str) -> str:
     return ln.args[0]
 
 
-def _typed_number(text: str | int) -> int | None:
+def typed_number(text: str | int) -> int | None:
     """An int as given, or a typed string of ASCII digits read as one; None for anything else."""
     return text if isinstance(text, int) else slot_number(str(text).strip())
 
@@ -65,7 +64,7 @@ def encode_input_source(text: str | int) -> int:
     ``"off"``, the label ``inputs`` prints (``"AES50-A input 3"``) or a bare number (0-168)."""
     if isinstance(text, bool):   # bool passes isinstance(int): false would read as "no input"
         raise ValueError(f"input source must be a name or a number, got {text!r}")
-    if (n := _typed_number(text)) is not None:
+    if (n := typed_number(text)) is not None:
         if not 0 <= n <= 168:
             raise ValueError(f"input source number must be 0-168, got {n}")
         return n
@@ -76,7 +75,7 @@ def encode_input_source(text: str | int) -> int:
         raise ValueError(f"input source: '<kind> <n>' with kind local/aes50-a/aes50-b/card/aux,"
                          f" or a number; got {text!r}")
     kind = " ".join(words[:-1])
-    base = _SOURCE_KINDS.get(kind)
+    base = SOURCE_KINDS.get(kind)
     if base is None:
         raise ValueError(f"unknown input kind {kind!r}; use local, aes50-a, aes50-b, card, aux "
                          "or a source `inputs` prints")
@@ -92,7 +91,7 @@ def parse_channel_source(text: str | int) -> tuple[str, int]:
     ``encode_input_source`` takes, which only a scene's routing turns into a slot."""
     if isinstance(text, bool):
         raise ValueError(f"channel source must be a name or a slot number, got {text!r}")
-    if (n := _typed_number(text)) is not None:
+    if (n := typed_number(text)) is not None:
         if not 0 <= n <= 64:
             raise ValueError(f"channel source slot must be 0-64, got {n}")
         return "slot", n
@@ -140,7 +139,7 @@ def encode_tap(text: str | int) -> int:
     ``"Direct Out Ch 5"``, ``"off"``) or a bare number (0-76)."""
     if isinstance(text, bool):   # bool passes isinstance(int): false would unpatch the output
         raise ValueError(f"output source must be a name or a number, got {text!r}")
-    if (n := _typed_number(text)) is not None:
+    if (n := typed_number(text)) is not None:
         if not 0 <= n <= 76:
             raise ValueError(f"output source number must be 0-76, got {n}")
         return n
@@ -178,80 +177,6 @@ def set_output(scene: Scene, bank: str, n: int, *, src: str | int | None = None,
     draft.write()
     words = f"{decode_tap(tap)} {ln.args[1]}"
     return words + (f" invert {ln.args[2].lower()}" if nfields >= 3 else "")
-
-
-_OUT_SOURCE_BY_NAME = {decode_out_source(n).lower(): n for n in range(209)}
-_OUT_KINDS = {"output": (169, 16), "out": (169, 16), "p16": (185, 16), "aux out": (201, 6)}
-
-
-def encode_out_source(text: str | int) -> int:
-    """A user-out source number (0-208) from the words ``record-map`` prints
-    (``"Output 9"``, ``"P16 5"``, ``"Aux Out 2"``, ``"Monitor L"``), the words
-    ``encode_input_source`` takes, or a bare number."""
-    if isinstance(text, bool):
-        raise ValueError(f"user-out source must be a name or a number, got {text!r}")
-    if (n := _typed_number(text)) is not None:
-        if not 0 <= n <= 208:
-            raise ValueError(f"user-out source number must be 0-208, got {n}")
-        return n
-    key = " ".join(str(text).lower().split())
-    if key in _OUT_SOURCE_BY_NAME:
-        return _OUT_SOURCE_BY_NAME[key]
-    kind, _, num = key.rpartition(" ")
-    if kind in _OUT_KINDS and (k := slot_number(num)) is not None:
-        base, size = _OUT_KINDS[kind]
-        if not 1 <= k <= size:
-            raise ValueError(f"{kind} sources run 1-{size}, got {num}")
-        return base + k - 1
-    if kind in _SOURCE_KINDS and slot_number(num) is not None:
-        return encode_input_source(key)
-    raise ValueError(f"unknown user-out source {text!r}; use the words `record-map` prints "
-                     "(Local input 5, Card 7, Output 9, P16 5, Aux Out 2, Monitor L), "
-                     "local/aes50-a/aes50-b/card/aux N, or 0-208")
-
-
-def record_slot(scene: Scene, track: int, *, fix: str | None = None) -> int:
-    """The user-out slot (1-48) card record track ``track`` (1-32) reads through its
-    ``/config/routing/CARD`` block; a block that is not UOUT has no slot and is refused,
-    the refusal ending with ``fix`` when given, else the set-routing that re-patches it."""
-    if isinstance(track, bool) or not isinstance(track, int) or not 1 <= track <= 32:
-        raise ValueError(f"record track must be 1-32, got {track!r}")
-    card = scene.get("/config/routing/CARD")
-    if card is None:
-        raise KeyError("no /config/routing/CARD")
-    b = (track - 1) // 8
-    card.require(b + 1)
-    tok, label = card.args[b], routing_block_names("CARD")[b]
-    fix = fix or f"set-routing CARD {label}=UOUT… re-patches it"
-    if tok.rstrip("0123456789-") != "UOUT":
-        raise ValueError(f"track {track}: CARD block {label} is {tok}, not a UOUT block, so no "
-                         f"user-out slot feeds it; {fix}")
-    start = uout_start("CARD", block=b, tok=tok)
-    if start is None:
-        raise ValueError(f"track {track}: CARD block {label} is {tok!r}, not a UOUT token the "
-                         f"console writes (UOUT1-8 … UOUT41-48); {fix}")
-    return start + (track - 1) % 8
-
-
-def set_record(scene: Scene, track: int, source: str | int) -> str:
-    """Point card record track ``track`` at ``source`` by writing the user-out slot its UOUT
-    block reads; returns the source in the words ``record-map`` prints."""
-    num = encode_out_source(source)
-    slot = record_slot(scene, track)
-    ln = scene.get("/config/userrout/out")
-    if ln is None:
-        raise KeyError("no /config/userrout/out")
-    ln.set_arg(slot - 1, str(num))
-    return decode_out_source(num)
-
-
-def record_row(scene: Scene, track: int, before: str) -> dict:
-    """Card record track ``track`` once written: its source ``before`` and after, its user-out
-    slot, and every other destination that slot feeds (``user_out_readers``)."""
-    slot = record_slot(scene, track)
-    return {"track": track, "before": before, "after": dict(record_map(scene))[track],
-            "slot": slot, "also_feeds": [r for r in user_out_readers(scene, slot)
-                                         if r != f"CARD track {track}"]}
 
 
 def extract_routing(scene: Scene, name: str) -> str:

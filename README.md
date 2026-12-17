@@ -1,8 +1,12 @@
-# x32scene
+# <img src="https://raw.githubusercontent.com/phierceweb/x32scene/main/.github/images/icon.png" alt="" width="32" height="32" align="absmiddle"> x32scene
 
 [![PyPI](https://img.shields.io/pypi/v/x32scene)](https://pypi.org/project/x32scene/) · [Project page](https://phierceweb.com/projects/x32scene/)
 
 Create X32 / M32 console files on the fly. Build, update, modify, transfer settings using AI via Python.
+
+![Eight channel faders in X32-Edit, before and after: Kick Sub and Snare Top come up, Snare Bot comes down a little, and Rack 3 goes all the way down.](https://raw.githubusercontent.com/phierceweb/x32scene/main/.github/images/in-ear-mix-before-after.jpg)
+
+<sub>The vocal in-ear mix in X32-Edit, before and after `x32scene transplant example.scn example-alt.scn --bus 9 -o out.scn` carried it over from another scene. These are the first eight channels; the only lines that change in the scene belong to that mix.</sub>
 
 # Why x32scene
 
@@ -181,7 +185,7 @@ x32scene watch reference.scn [--seconds N] [--snippet rehearsal.snp]         # a
 x32scene load scene.scn | delta.snp [--passes N]                             # onto the desk, read back until it holds
 ```
 
-The block above is a summary; all 60 commands, every flag and every environment variable
+The block above is a summary; all 61 commands, every flag and every environment variable
 are in [docs/cli.md](https://github.com/phierceweb/x32scene/blob/main/docs/cli.md). Example
 inputs: [`config/example-preflight.json`](https://github.com/phierceweb/x32scene/blob/main/config/example-preflight.json),
 [`config/example-plan.json`](https://github.com/phierceweb/x32scene/blob/main/config/example-plan.json),

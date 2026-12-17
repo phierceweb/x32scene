@@ -3,6 +3,27 @@
 All notable changes to this project are documented here.
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versioning: [SemVer](https://semver.org/).
 
+## [0.17.0] — 2026-12-17
+
+### Added
+- `set-user-in SCENE SLOT SOURCE -o OUT` points a user-in slot (1–32) at an input source
+  (`"aes50-a 13"`, `"local 5"`, `off`), for everything that reads the slot;
+  `snippet --edit` carries it. Library: `routing_userpatch.set_user_in`.
+- `load --dry-run` reads the desk, writes nothing and prints the lines the load's first pass
+  would write, by strip, after the head-amp changes and the strips whose `mix/on` goes from
+  OFF to ON.
+  `--keep-bus`, `--keep` and `--json` apply. Library: `load.plan_load`.
+- `load --json` gives `rounded`: the lines the desk holds with a value on its nearest step.
+  Library: `LoadResult.rounded`, and `tables_steps.nearest_step` for one field.
+
+### Changed
+- `load` counts a channel's gate, compressor, EQ or low-cut value, in the fields
+  `docs/format.md` lists, as held when the desk answers with its step nearest the file's
+  value (an EQ band at `200.0` kept as `202.3`): it lists the line with both values, does not
+  write it again, and exits 0 where it exited 1.
+- Library: `set_record`, `record_slot`, `record_row` and `encode_out_source` move from
+  `services.routing_edit` to `services.routing_userpatch`.
+
 ## [0.16.0] — 2026-12-15
 
 ### Added
@@ -794,6 +815,7 @@ First release.
 - `docs/capabilities.md`, `format.md`, `console-behavior.md` (including how a file reaches
   the desk and what the desk snaps or rejects), `routing.md`, `stage-sidecar.md`.
 
+[0.17.0]: https://github.com/phierceweb/x32scene/compare/v0.16.0...v0.17.0
 [0.16.0]: https://github.com/phierceweb/x32scene/compare/v0.15.0...v0.16.0
 [0.15.0]: https://github.com/phierceweb/x32scene/compare/v0.14.0...v0.15.0
 [0.14.0]: https://github.com/phierceweb/x32scene/compare/v0.13.0...v0.14.0

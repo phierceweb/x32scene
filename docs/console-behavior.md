@@ -44,7 +44,7 @@ normal and mean your value was accepted:
   loaded through X32-Edit came back `2.11`, a damping of `8k00` came back `8k34`. Channel
   processing snaps the same way: an EQ band at `200.0` came back `202.3`, a low cut at `80`
   came back `79`, a compressor release of `120` came back `124`, a compressor hold of `50.0`
-  came back `50.2`.
+  came back `50.2`. [format.md](format.md#the-steps-the-desk-keeps) has the steps.
 
 A value being valid means it survives as the nearest detent — not that it comes back
 character-identical. Do not treat a snapped frequency as a failed write.
@@ -273,7 +273,13 @@ differs, three passes by default. Observed on a Wi-Fi link (firmware 4.06): one 
 Load of a full scene left two or three sends at their old values, a different few each
 time, and a second Load put them right — a line can go missing on the way, so a load is
 not a load until it is read back. A line the desk still answers with another value after
-the last pass is reported: its own grid (an EQ frequency, a pan) or a linked pair's mirror.
+the last pass is reported: a grid `load` has no steps for (a pan, a bus EQ) or a linked
+pair's mirror. A channel's gate, compressor, EQ or low-cut value the desk keeps as its nearest
+step is held ([format.md](format.md#the-steps-the-desk-keeps) names the fields):
+`load` lists it, the file's value and the desk's, and does not write it again.
+`load --dry-run` stops after the first read and prints the lines the first pass would write,
+with the head-amp changes and the strips whose `mix/on` goes from OFF to ON first. It lists the file's lines only: what the desk
+would change by itself in answer to them is not in it.
 After an FX type line and after a link line `load` waits half a second, since the desk
 follows each with writes of its own and a line written inside that window is lost to them
 ([Linking or unlinking a pair](#linking-or-unlinking-a-pair)). A file that links a pair
