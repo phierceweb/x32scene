@@ -52,15 +52,24 @@ def routing_blocks(scene: Scene, key: str) -> list[str]:
     return list(ln.args) if ln else []
 
 
+def _user_start(prefix: str, key: str, *, block: int, tok: str) -> int | None:
+    names = routing_block_names(key)
+    if (not tok.startswith(prefix) or block >= len(names)
+            or tok not in routing_vocab(key, names[block])):
+        return None
+    return int(tok[len(prefix):].split("-")[0])
+
+
 def uout_start(key: str, *, block: int, tok: str) -> int | None:
     """The first user-out slot of a UOUT token at 0-based block ``block`` of
     ``/config/routing/<key>``; None for another token, or a UOUT one the console does not
     write there (``UOUT``, ``UOUT0-7``)."""
-    names = routing_block_names(key)
-    if (not tok.startswith("UOUT") or block >= len(names)
-            or tok not in routing_vocab(key, names[block])):
-        return None
-    return int(tok[4:].split("-")[0])
+    return _user_start("UOUT", key, block=block, tok=tok)
+
+
+def uin_start(key: str, *, block: int, tok: str) -> int | None:
+    """As :func:`uout_start`, for a UIN token: the first user-in slot it reads."""
+    return _user_start("UIN", key, block=block, tok=tok)
 
 
 def routing_switch(scene: Scene) -> str | None:

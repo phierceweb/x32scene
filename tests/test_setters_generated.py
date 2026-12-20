@@ -9,21 +9,22 @@ import unittest
 from collections import Counter
 from unittest import mock
 
-from tests import setter_inputs_files  # noqa: F401 - registers its setters
+from tests import setter_inputs_files, setter_inputs_look  # noqa: F401 - register their setters
 from tests.setter_inputs import SETTERS, Args, scene_lines
 from x32scene import Scene
 from x32scene.model import Line
 from x32scene.services import (
-    buslink, channelfx, fx, iem, presets, routing_edit, stagebox, transforms,
+    buslink, channelfx, fx, iem, preamp, presets, routing_edit, stagebox, transforms,
 )
 
 CASES = 100
 DRAFTED = {
-    buslink: ("set_bus_link",), channelfx: ("set_eq_band", "set_lowcut"),
+    buslink: ("set_bus_link",), channelfx: ("set_eq_band", "set_eq_on", "set_lowcut"),
     fx: ("set_fx_params", "apply_fx"), iem: ("set_iem_send", "set_send_tap", "copy_iem_mix"),
-    presets: ("apply_preset",), routing_edit: ("set_routing", "set_output", "apply_routing"),
+    preamp: ("set_preamp",), presets: ("apply_preset",), routing_edit: ("set_routing", "set_output", "apply_routing"),
     stagebox: ("move_to_stagebox", "move_input_to_stagebox", "move_inputs_to_stagebox"),
-    transforms: ("set_headamp_index", "set_headamp", "set_fader", "set_mute", "port_output_routing"),
+    transforms: ("set_headamp_index", "set_headamp", "set_fader", "set_mute", "port_output_routing",
+                 "set_scribble"),
 }
 REFUSALS = (ValueError, KeyError, IndexError, RuntimeError)   # the last is permute_channels's own
 

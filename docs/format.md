@@ -137,7 +137,9 @@ you counted correctly — a value outside its documented range means you mis-cou
 ```
 
 `/ch/01/config "Kick" 2 YEi 1` = name Kick, icon 2, colour `YEi`, source slot 1. `icon` 1…74 ·
-`colour` ∈ `OFF` `RD` `GN` `YE` `BL` `MG` `CY` `WH` and the same eight with an `i` suffix ·
+`colour` ∈ `OFF` `RD` `GN` `YE` `BL` `MG` `CY` `WH` and the same eight with an `i` suffix
+(inverted); all sixteen were written to a console and read back as written, the source slot
+after them intact (firmware 4.06) ·
 `source` a slot resolved through the routing banks ([routing.md](routing.md)), published as
 `0`–`64`: OFF, In01…32, Aux 1…6, USB L, USB R, FX 1L…4R, bus 1…16. It is not a physical
 input and not a channel number, although a scene often has slot *NN* on channel *NN*. The
@@ -180,6 +182,11 @@ across every send line in the corpus.
 ```
 /ch/NN/preamp <trim ±18 dB> <polarity> <lowcut-on> <slope 12|18|24> <freq Hz>
 ```
+
+Trim is written with one decimal, `-18.0` … `+18.0`, and `+0.0` for zero. The desk's trim step
+is 0.25 dB (OSC reference), but how it writes a quarter step has not been read back, so
+`set-preamp` writes half steps only. Trim applies to a digital source; an analog input's gain
+is its head amp's.
 
 **The low-cut frequency is a bare integer** — `80`, not `80.0`. Across the real console
 lines the token is always `NN` or `NNN`. This differs from EQ frequencies, which *do* carry

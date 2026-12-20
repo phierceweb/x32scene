@@ -104,7 +104,8 @@ The **User-In / User-Out matrices** are the official escape hatch: a free 32-slo
 block at `UIN…` / `UOUT…`. That is what makes a patch like "channels 29–32 come from
 scattered card and AES sources" expressible at all — no fixed bank of eight can say it.
 
-`set-user-in SCENE SLOT SOURCE -o OUT` points one user-in slot at an input source, and
+`set-user-in SCENE SLOT SOURCE -o OUT` points one user-in slot at an input source and names
+the strips and destinations that read the slot, and
 [`set-record`](#the-record-map) one user-out slot, by the card track that reads it.
 
 So: use the direct `OUT` layer when a whole 8-block lines up, and the user layer when you
@@ -177,7 +178,7 @@ so you can see where a patch changed.
 
 `set-routing KEY BLOCK=TOKEN …` edits one bank's blocks. `set-input CH "aes50-a 3"` points a
 channel at an input slot that the bank the switch selects feeds that source to, and
-re-patches no bank. When no block carries the source, `set-user-in 29 "aes50-a 13"` puts it on
+re-patches no bank. When no block carries the source, `set-user-in 29 "aes50-a 21"` puts it on
 a user-in slot a `UIN` block reads.
 `set-output BANK N --src "bus 12" --pos PRE+M` re-patches an output, `set-record TRACK
 "Output 9"` re-patches a card record track, and `extract-routing` / `apply-routing` move

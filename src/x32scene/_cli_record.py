@@ -6,6 +6,7 @@ from __future__ import annotations
 from ._cli_files import load_checked, refuse_overwrite
 from .model import Scene
 from .services import routing as _routing
+from .services import routing_out as _rout
 from .services import routing_userpatch as _up
 
 USER_PATCH_COMMANDS = frozenset({"set-record", "set-user-in"})
@@ -25,7 +26,9 @@ def user_patch_edit(sc: Scene, args) -> str:
     """Apply one of USER_PATCH_COMMANDS to ``sc`` and say what it changed."""
     if args.cmd == "set-user-in":
         before, after = _up.set_user_in(sc, args.slot, args.source)
-        return f"user-in slot {args.slot}: {before} -> {after}"
+        readers = _rout.user_in_readers(sc, args.slot)
+        return (f"user-in slot {args.slot}: {before} -> {after}\n"
+                f"  user-in slot {args.slot} feeds {', '.join(readers) or 'nothing'}")
     _up.record_slot(sc, args.track)
     before = dict(_routing.record_map(sc))[args.track]
     _up.set_record(sc, args.track, args.source)

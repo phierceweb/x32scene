@@ -88,13 +88,15 @@ def link_pref_on(scene: Scene, pref: str) -> bool:
     return bool(ln) and i < len(ln.args) and ln.args[i] == "ON"
 
 
-def link_targets(scene: Scene, strip: int | str, pref: str,
+def link_targets(scene: Scene, strip: int | str, pref: str | None,
                  linked: bool | None) -> list[str]:
+    """The strip, and its linked partner when ``pref`` is on (always, for None) unless
+    ``linked`` is False; ``linked=True`` mirrors whatever the preference says."""
     path = _strip(strip)
     partner = pair_linked(scene, path)
     if partner is None or linked is False:
         return [path]
-    if linked or link_pref_on(scene, pref):
+    if linked or pref is None or link_pref_on(scene, pref):
         return [path, partner]
     return [path]
 
@@ -110,6 +112,20 @@ def set_eq_band(scene: Scene, strip: int | str, band: int, *, type: str | None =
     draft = Draft(scene)
     for path in paths:
         _set_eq_band_one(draft, path, band, type=type, freq=freq, gain=gain, q=q)
+    draft.write()
+    return paths
+
+
+def set_eq_on(scene: Scene, strip: int | str, on: bool, *,
+              linked: bool | None = None) -> list[str]:
+    """Switch a strip's whole EQ on or off. Mirrors to a linked partner as :func:`set_eq_band`
+    does; every line is checked before the first write."""
+    if not isinstance(on, bool):
+        raise ValueError(f"on must be True or False, got {on!r}")
+    paths = link_targets(scene, strip, "eq", linked)
+    draft = Draft(scene)
+    for path in paths:
+        _line(draft, f"{path}/eq").set_arg(0, "ON" if on else "OFF")
     draft.write()
     return paths
 

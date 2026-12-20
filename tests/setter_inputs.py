@@ -209,7 +209,7 @@ def set_fader(a):
 @setter
 def set_user_in(a):
     slot = a(range(1, 33), (0, 33, -1, True, "3", 2.0))
-    source = a((0, 168, 45, "local 5", "aes50-a 13", "AES50-B 48", "card 7", "aux 2", "off"),
+    source = a((0, 168, 53, "local 5", "aes50-a 21", "AES50-B 48", "card 7", "aux 2", "off"),
                (-1, 169, "local 33", "aes50-c 1", "x", "", True, None))
     return Call(lambda sc: routing_userpatch.set_user_in(sc, slot, source),
                 "/config/userrout/in", note=f"{slot!r} {source!r}")

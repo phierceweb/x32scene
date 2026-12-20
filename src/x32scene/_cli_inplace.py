@@ -13,6 +13,7 @@ from .model import Scene
 from .services import channelfx as _cfx
 from .services import fx as _fx
 from .services import groups as G
+from .services import preamp as _pre
 from .services import routing_edit as _rt
 from .services.routing import PLAY_NOTE, routing_switch
 from .services import transforms as T
@@ -27,6 +28,24 @@ def _on(args) -> bool | None:
     return True if args.on else (False if args.off else None)
 
 
+def _set_eq(sc: Scene, args, linked: bool | None) -> str:
+    band_knob = any(v is not None for v in (args.type, args.freq, args.gain, args.q))
+    if band_knob and args.band is None:
+        raise InvalidInputError("BAND is required with --type, --freq, --gain or --q")
+    if args.band is not None and not band_knob:
+        raise InvalidInputError("BAND takes --type, --freq, --gain or --q; "
+                                "--on and --off switch the whole EQ")
+    did, edited = [], []
+    if band_knob:
+        edited = _cfx.set_eq_band(sc, args.strip, args.band, type=args.type, freq=args.freq,
+                                  gain=args.gain, q=args.q, linked=linked)
+        did.append(f"EQ band {args.band}")
+    if _on(args) is not None:
+        edited = _cfx.set_eq_on(sc, args.strip, _on(args), linked=linked)
+        did.append(f"EQ {'on' if args.on else 'off'}")
+    return f"set {args.strip} {', '.join(did)}{_mirrored(edited)}"
+
+
 def require_a_knob(args) -> None:
     """Refuse a zero-flag edit — args.knobs (flag -> dest) is declared per editor in the
     `_parsers*` modules. `is` checks: 0.0 == False, and a zero-valued knob is a real edit."""
@@ -38,7 +57,7 @@ def require_a_knob(args) -> None:
 
 IN_PLACE = frozenset({"set-comp", "set-gate", "set-lowcut", "set-eq", "set-fader",
                       "set-mute", "set-dca", "set-mute-group", "set-pan", "set-assign",
-                      "rename", "apply-preset", "set-fx", "apply-fx",
+                      "rename", "set-scribble", "set-preamp", "apply-preset", "set-fx", "apply-fx",
                       "set-routing", "set-input", "set-output", "apply-routing"}
                      ) | SEND_COMMANDS | USER_PATCH_COMMANDS
 
@@ -47,7 +66,7 @@ def apply_edit(sc: Scene, args) -> str:
     """Apply one IN_PLACE edit command to ``sc`` and say what changed."""
     linked = False if getattr(args, "no_link", False) else None
     if args.cmd in ("set-comp", "set-gate", "set-lowcut", "set-eq", "set-fx", "set-output",
-                    "set-assign"):
+                    "set-assign", "set-scribble", "set-preamp"):
         require_a_knob(args)
     if args.cmd == "set-comp":
         edited = _cfx.set_comp(sc, args.strip, thr=args.thr, ratio=args.ratio,
@@ -61,9 +80,7 @@ def apply_edit(sc: Scene, args) -> str:
     elif args.cmd == "set-lowcut":
         edited = _cfx.set_lowcut(sc, args.strip, on=_on(args), freq=args.freq, linked=linked)
     elif args.cmd == "set-eq":
-        edited = _cfx.set_eq_band(sc, args.strip, args.band, type=args.type, freq=args.freq,
-                                  gain=args.gain, q=args.q, linked=linked)
-        return f"set {args.strip} EQ band {args.band}{_mirrored(edited)}"
+        return _set_eq(sc, args, linked)
     elif args.cmd == "set-fader":
         edited = T.set_fader(sc, args.strip, T.parse_level(args.level), linked=linked)
     elif args.cmd == "set-mute":
@@ -82,6 +99,13 @@ def apply_edit(sc: Scene, args) -> str:
         edited = T.set_assign(sc, args.strip, lr=lr, linked=linked)
     elif args.cmd == "rename":
         edited = T.rename_strip(sc, args.strip, args.name)
+    elif args.cmd == "set-preamp":
+        inv = None if args.invert is None else args.invert == "on"
+        edited = _pre.set_preamp(sc, args.strip, trim=args.trim, invert=inv, linked=linked)
+    elif args.cmd == "set-scribble":
+        edited = T.set_scribble(sc, args.strip, colour=args.colour, icon=args.icon, linked=linked)
+        did = [] if args.colour is None else [f"colour {T.colour_token(args.colour)}{_mirrored(edited)}"]
+        return f"set {args.strip} " + ", ".join(did + ([] if args.icon is None else [f"icon {args.icon}"]))
     elif args.cmd == "apply-preset":
         return apply_preset_edit(sc, args)
     elif args.cmd == "set-fx":

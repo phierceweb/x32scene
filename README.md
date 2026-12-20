@@ -170,7 +170,7 @@ x32scene vocab routing|taps|sources [KEY]  # the tokens the console accepts
 x32scene fx-types [CODE]                   # every effect type and its parameters
 x32scene diff a.scn b.scn [--by-strip]     # what changed
 x32scene history PATH… --dir DIR           # one parameter across a library
-x32scene set-eq | set-comp | set-gate | set-lowcut | set-fader | set-mute | set-pan | set-dca | set-mute-group | set-assign | rename   scene.scn STRIP … -o out.scn
+x32scene set-eq | set-comp | set-gate | set-lowcut | set-preamp | set-fader | set-mute | set-pan | set-dca | set-mute-group | set-assign | rename | set-scribble   scene.scn STRIP … -o out.scn
 x32scene set-fx | set-input | set-output | set-routing   scene.scn … -o out.scn
 x32scene move-inputs scene.scn 1:1 2:2 --to B -o out.scn   # channels onto stage-box inputs
 x32scene set-bus-link scene.scn 13 on -o out.scn           # link a bus pair as the desk does
@@ -185,7 +185,7 @@ x32scene watch reference.scn [--seconds N] [--snippet rehearsal.snp]         # a
 x32scene load scene.scn | delta.snp [--passes N]                             # onto the desk, read back until it holds
 ```
 
-The block above is a summary; all 61 commands, every flag and every environment variable
+The block above is a summary; all 63 commands, every flag and every environment variable
 are in [docs/cli.md](https://github.com/phierceweb/x32scene/blob/main/docs/cli.md). Example
 inputs: [`config/example-preflight.json`](https://github.com/phierceweb/x32scene/blob/main/config/example-preflight.json),
 [`config/example-plan.json`](https://github.com/phierceweb/x32scene/blob/main/config/example-plan.json),

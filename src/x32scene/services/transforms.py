@@ -13,7 +13,7 @@ from ..model import HEADER_RE, Line, Scene
 from .channelfx import link_targets
 from .draft import Draft
 from .stagebox import move_input_to_stagebox, move_inputs_to_stagebox  # noqa: F401
-from ..tables import bus_to_tap, headamp_index, strip_path
+from ..tables import COLOUR_NAMES, SCRIBBLE_COLOURS, bus_to_tap, headamp_index, strip_path
 
 
 def _ha(idx: int) -> str:
@@ -43,6 +43,41 @@ def rename_strip(scene: Scene, strip: int | str, name: str) -> list[str]:
         raise KeyError(f"no {path}/config")
     line.set_arg(0, _qname(name))
     return [path]
+
+
+_COLOURS = {**{t.casefold(): t for t in SCRIBBLE_COLOURS}, **COLOUR_NAMES}
+
+
+def colour_token(text: str) -> str:
+    """A scribble colour token, from a token or a plain name in either case."""
+    token = _COLOURS.get(text.casefold()) if isinstance(text, str) else None
+    if token is None:
+        raise ValueError(f"colour {text!r} is not one of {' '.join(SCRIBBLE_COLOURS)} "
+                         f"or {' '.join(COLOUR_NAMES)}")
+    return token
+
+
+def set_scribble(scene: Scene, strip: int | str, *, colour: str | None = None,
+                 icon: int | None = None, linked: bool | None = None) -> list[str]:
+    """Set a strip's scribble colour, on its linked partner too unless ``linked=False``,
+    and its icon (1-74), on the strip alone. Every value and line is checked before the
+    first write."""
+    token = None if colour is None else colour_token(colour)
+    if icon is not None and (type(icon) is not int or not 1 <= icon <= 74):
+        raise ValueError(f"icon must be a whole number 1-74, got {icon!r}")
+    path = strip_path(strip)
+    paths = link_targets(scene, strip, None, linked) if token is not None else [path]
+    draft = Draft(scene)
+    for p in paths:
+        ln = draft.get(f"{p}/config")
+        if ln is None:
+            raise KeyError(f"no {p}/config")
+        if token is not None:
+            ln.set_arg(2, token)
+        if icon is not None and p == path:
+            ln.set_arg(1, str(icon))
+    draft.write()
+    return paths
 
 
 def rename_channel(scene: Scene, ch: int, name: str) -> None:

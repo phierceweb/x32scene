@@ -64,7 +64,7 @@ def _add_fx_routing(sub, _out) -> None:
     s = sub.add_parser("set-user-in", help="point a user-in slot at an input source")
     s.add_argument("scene")
     s.add_argument("slot", type=int, metavar="SLOT", help="user-in slot 1-32")
-    s.add_argument("source", metavar="SOURCE", help='"local 5", "aes50-a 13", "card 7", "aux 2", '
+    s.add_argument("source", metavar="SOURCE", help='"local 5", "aes50-a 21", "card 7", "aux 2", '
                    'any source `inputs` prints for a routed input, off, or 0-168')
     _out(s)
     s = sub.add_parser("set-record", help="point a USB card record track at a source, "

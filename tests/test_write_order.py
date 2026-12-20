@@ -19,7 +19,7 @@ import unittest
 from collections import Counter
 from unittest import mock
 
-from tests import setter_inputs_files  # noqa: F401 - registers its setters
+from tests import setter_inputs_files, setter_inputs_look  # noqa: F401 - register their setters
 from tests.setter_inputs import SETTERS, Args, scene_lines
 from tests.test_line_write_guard import written_fields
 from tests.test_setters_generated import DRAFTED

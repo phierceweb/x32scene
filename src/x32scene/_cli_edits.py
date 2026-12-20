@@ -32,7 +32,7 @@ from .services import transforms as T
 
 EDIT_COMMANDS = frozenset({"set-comp", "set-gate", "set-lowcut", "set-eq", "set-fader",
                            "set-mute", "set-dca", "set-mute-group", "set-pan", "set-assign",
-                           "rename", "extract-preset", "apply-preset",
+                           "rename", "set-scribble", "set-preamp", "extract-preset", "apply-preset",
                            "band-setup", "port-iem", "set-fx", "extract-fx", "apply-fx",
                            "set-routing", "set-input", "set-output", "extract-routing",
                            "apply-routing", "show-build", "transplant", "move-inputs",

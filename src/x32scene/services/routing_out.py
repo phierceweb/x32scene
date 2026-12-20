@@ -1,15 +1,16 @@
 """Where the console's outputs go: each /outputs bank's sources, the rear jacks and the
-AES50 and card destinations that carry a main output, and what a user-out slot feeds.
-``routing.py`` is the input side."""
+AES50 and card destinations that carry a main output, and what a user-in or user-out slot
+feeds. ``routing.py`` is the input side."""
 
 from __future__ import annotations
 
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 
-from ..model import Scene
+from ..model import Scene, slot_number
 from ..tables import (OUTPUT_BANKS, routing_block_names, routing_vocab, tap_to_bus,
                       userrout_out_to_output)
-from .routing import block_start, routing_blocks, slot_number, uout_start, userrout
+from .describe import strip_label
+from .routing import block_start, routing_blocks, uin_in_index, uin_start, uout_start, userrout
 
 
 def _block(tok: str) -> tuple[str, int]:
@@ -103,14 +104,35 @@ _READER_LABELS = {"AES50A": "AES50-A", "AES50B": "AES50-B", "CARD": "CARD track"
                   "OUT": "XLR-out routing"}
 
 
-def user_out_readers(scene: Scene, slot: int) -> list[str]:
-    """Every destination channel a UOUT block fills from user-out ``slot`` (1-48):
-    ``['AES50-A 5', 'CARD track 5', 'XLR-out routing 5']``."""
+def _bank_readers(scene: Scene, slot: int, start_of: Callable[..., int | None]) -> list[str]:
     out = []
     for key, label in _READER_LABELS.items():
         width = 4 if key == "OUT" else 8
         for b, tok in enumerate(routing_blocks(scene, key)):
-            start = uout_start(key, block=b, tok=tok)
+            start = start_of(key, block=b, tok=tok)
             if start is not None and start <= slot < start + width:
                 out.append(f"{label} {width * b + 1 + slot - start}")
     return out
+
+
+def user_out_readers(scene: Scene, slot: int) -> list[str]:
+    """Every destination channel a UOUT block fills from user-out ``slot`` (1-48):
+    ``['AES50-A 5', 'CARD track 5', 'XLR-out routing 5']``."""
+    return _bank_readers(scene, slot, uout_start)
+
+
+_INPUT_STRIPS = [f"/ch/{n:02d}" for n in range(1, 33)] + [f"/auxin/{n:02d}" for n in range(1, 9)]
+
+
+def user_in_readers(scene: Scene, slot: int) -> list[str]:
+    """Every channel and aux-in strip whose input a UIN block of the bank the routing switch
+    selects maps to user-in ``slot`` (1-32), then every destination a UIN block fills from it:
+    ``['ch 30 "Click"', 'AES50-A 22', 'CARD track 6']``. A strip whose ``config`` names no
+    input slot is left out."""
+    strips = []
+    for group in _INPUT_STRIPS:
+        cfg = scene.get(f"{group}/config")
+        src = slot_number(cfg.args[-1]) if cfg and cfg.args else None
+        if src is not None and uin_in_index(scene, src) == slot - 1:
+            strips.append(strip_label(scene, group))
+    return strips + _bank_readers(scene, slot, uin_start)

@@ -5,6 +5,7 @@ from __future__ import annotations
 import re
 
 from .model import slot_number
+from .tables_routing import ROUTING_BLOCKS, routing_block_names, routing_vocab  # noqa: F401
 
 # characters of a snippet name X32-Edit lists (firmware 4.06); the file carries any length
 SNIPPET_NAME_SHOWN = 16
@@ -153,9 +154,6 @@ SEND_TAPS = ("IN/LC", "<-EQ", "EQ->", "PRE", "POST", "GRP")
 # /outputs banks: (size, fields per line). A rec line carries <src> <pos> only — no invert.
 OUTPUT_BANKS = {"main": (16, 3), "aux": (6, 3), "p16": (16, 3), "aes": (2, 3), "rec": (2, 2)}
 
-# /config/routing/<KEY> block counts. OUT's four blocks are 4 wide with their own
-# vocabulary; the rest are 8 wide, and IN/PLAY end with an AUX-bank block.
-ROUTING_BLOCKS = {"IN": 5, "PLAY": 5, "AES50A": 6, "AES50B": 6, "CARD": 4, "OUT": 4}
 USERROUT_SLOTS = {"in": 32, "out": 48}
 
 
@@ -176,6 +174,11 @@ LINK_WIDTHS = {"/config/chlink": 16, "/config/buslink": 8, "/config/auxlink": 4,
                "/config/fxlink": 4, "/config/mtxlink": 3, "/config/linkcfg": 4}
 # /config/linkcfg token order: what a stereo link mirrors (head amp + delay, eq, dynamics,
 # fader + mute)
+# scribble colours in the desk's order; the "i" forms are inverted
+SCRIBBLE_COLOURS = ("OFF", "RD", "GN", "YE", "BL", "MG", "CY", "WH",
+                    "OFFi", "RDi", "GNi", "YEi", "BLi", "MGi", "CYi", "WHi")
+COLOUR_NAMES = {"off": "OFF", "red": "RD", "green": "GN", "yellow": "YE", "blue": "BL",
+                "magenta": "MG", "cyan": "CY", "white": "WH"}
 LINKCFG = {"hadly": 0, "eq": 1, "dyn": 2, "fdrmute": 3}
 # /config/mute: one positional ON/OFF per mute group, left to right — the opposite
 # convention from a strip's /grp masks
@@ -255,46 +258,3 @@ def line_fields(path: str, nargs: int) -> list[str] | None:
     key = re.sub(r"/\d+", "", path)   # /headamp/022 -> /headamp, /fx/1/source -> /fx/source
     key = re.sub(r"^/outputs/[a-z0-9]+/", "/outputs/", key)   # bank-independent delay / iQ
     return _CONSOLE_FIELDS.get(key)
-
-
-# ---- routing bank vocabulary (protocol enumerations, spelled as the console writes them)
-_ROUTING_RANGES = {"AN": 4, "A": 6, "B": 6, "CARD": 4, "UIN": 4}   # 8-wide blocks per prefix
-_AUX_BLOCK = ["AUX1-4", "AN1-2", "AN1-4", "AN1-6", "A1-2", "A1-4", "A1-6", "B1-2", "B1-4",
-              "B1-6", "CARD1-2", "CARD1-4", "CARD1-6", "UIN1-2", "UIN1-4", "UIN1-6"]
-
-
-def _eights(prefix: str, n: int) -> list[str]:
-    return [f"{prefix}{8 * i + 1}-{8 * i + 8}" for i in range(n)]
-
-
-def routing_vocab(key: str, block: str) -> list[str]:
-    """Every token the console accepts on ``/config/routing/<key>`` at ``block``
-    (``1-8``, ``AUX``, ``5-8`` …), in enumeration order."""
-    if key not in ROUTING_BLOCKS:
-        raise ValueError(f"routing key must be one of {', '.join(ROUTING_BLOCKS)}, got {key!r}")
-    if key in ("IN", "PLAY"):
-        if block == "AUX":
-            return list(_AUX_BLOCK)
-        return [t for p, n in _ROUTING_RANGES.items() for t in _eights(p, n)]
-    if key == "OUT":
-        lo = int(block.split("-")[0])
-        half = 0 if lo in (1, 9) else 4   # 1-4/9-12 take the low halves, 5-8/13-16 the high
-        out = []
-        for p, n in (("AN", 4), ("A", 6), ("B", 6), ("CARD", 4), ("OUT", 2), ("P16", 2)):
-            out += [f"{p}{8 * i + 1 + half}-{8 * i + 4 + half}" for i in range(n)]
-        out += ["AUX/CR", "AUX/TB"]
-        for p, n in (("UOUT", 6), ("UIN", 4)):
-            out += [f"{p}{8 * i + 1 + half}-{8 * i + 4 + half}" for i in range(n)]
-        return out
-    out = [t for p, n in (("AN", 4), ("A", 6), ("B", 6), ("CARD", 4)) for t in _eights(p, n)]
-    out += ["OUT1-8", "OUT9-16", "P161-8", "P169-16", "AUX/CR", "AUX/TB"]
-    return out + _eights("UOUT", 6) + _eights("UIN", 4)
-
-
-def routing_block_names(key: str) -> list[str]:
-    """The block labels of a routing line, in field order (``1-8`` … ``AUX``)."""
-    n = ROUTING_BLOCKS[key]
-    if key == "OUT":
-        return ["1-4", "5-8", "9-12", "13-16"]
-    names = _eights("", 4)
-    return names[:n] if n <= 4 else names + (["AUX"] if key in ("IN", "PLAY") else _eights("", 6)[4:])

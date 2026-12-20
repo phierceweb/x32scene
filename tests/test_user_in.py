@@ -114,10 +114,29 @@ class SetUserInCliTest(unittest.TestCase):
         code, text, err = run("set-user-in", EXAMPLE, "30", "aes50-b 41", "-o", self.out)
         self.assertEqual((code, err), (0, ""))
         self.assertEqual(text.splitlines(), [
-            "user-in slot 30: USB Card (DAW) 32 -> AES50-B input 41", f"wrote {self.out}",
+            "user-in slot 30: USB Card (DAW) 32 -> AES50-B input 41",
+            '  user-in slot 30 feeds ch 30 "Click"', f"wrote {self.out}",
             "LOAD-TEST on the console before a gig."])
         code, text, _ = run("inputs", self.out)
         self.assertRegex(text, r"(?m)^.*\b30\b.*AES50-B input 41")
+
+    def test_a_slot_nothing_reads_says_so(self):
+        code, text, err = run("set-user-in", EXAMPLE, "17", "local 1", "-o", self.out)
+        self.assertEqual((code, err), (0, ""))
+        self.assertEqual(text.splitlines()[1], "  user-in slot 17 feeds nothing")
+
+    def test_the_written_file_changes_one_slot(self):
+        code, _, err = run("set-user-in", EXAMPLE, "30", "aes50-b 41", "-o", self.out)
+        self.assertEqual((code, err), (0, ""))
+        with open(EXAMPLE, encoding="utf-8") as a, open(self.out, encoding="utf-8") as b:
+            old, new = a.read().split("\n"), b.read().split("\n")
+        self.assertEqual(len(old), len(new))
+        moved = [(x, y) for x, y in zip(old, new, strict=True) if x != y]
+        self.assertEqual(len(moved), 1)
+        was, now = (line.split(" ") for line in moved[0])
+        self.assertEqual(was[0], PATH)
+        self.assertEqual([i for i, (x, y) in enumerate(zip(was, now, strict=True)) if x != y], [30])
+        self.assertEqual(now[30], "121")
 
     def test_refusals_write_nothing(self):
         short = os.path.join(self.dir, "short.scn")
@@ -134,6 +153,12 @@ class SetUserInCliTest(unittest.TestCase):
                 self.assertFalse(os.path.exists(self.out))
         code, _, err = run("set-user-in", EXAMPLE, "3", "local 1", "-o", EXAMPLE)
         self.assertEqual(code, 1, err)
+
+    def test_snippet_edit_names_the_readers(self):
+        snp = os.path.join(self.dir, "patch.snp")
+        code, text, err = run("snippet", EXAMPLE, "-o", snp, "--edit", "set-user-in 30 'card 9'")
+        self.assertEqual((code, err), (0, ""))
+        self.assertIn('  user-in slot 30 feeds ch 30 "Click"', text.splitlines())
 
     def test_snippet_edit_carries_exactly_the_user_in_line(self):
         snp = os.path.join(self.dir, "patch.snp")

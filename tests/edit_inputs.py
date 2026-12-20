@@ -15,7 +15,7 @@ with open(FIXTURE, encoding="utf-8", newline="") as _fh:
 FAMILIES = {"/ch": 32, "/auxin": 8, "/fxrtn": 8, "/bus": 16, "/mtx": 6}
 LINKS = {"/ch": "/config/chlink", "/auxin": "/config/auxlink", "/fxrtn": "/config/fxlink",
          "/bus": "/config/buslink", "/mtx": "/config/mtxlink"}
-PREF = {"dyn": 2, "fdrmute": 3}
+PREF = {"hadly": 0, "eq": 1, "dyn": 2, "fdrmute": 3}
 RAW = re.compile(r"invalid literal|could not convert|index out of range|NoneType|has no attr"
                  r"|not subscriptable|unsupported operand|object is not|Traceback")
 REFUSE, EITHER, OK = "refuse", "either", "ok"
@@ -105,7 +105,7 @@ def _run(argv):
 
 def targets(lines, path, pref, no_link):
     partner = _partner(lines, path)
-    if partner and not no_link and _pref_on(lines, pref):
+    if partner and not no_link and (pref is None or _pref_on(lines, pref)):
         return [path, partner]
     return [path]
 

@@ -111,7 +111,12 @@ A linked channel pair's processing follows its link preference the same way. Wit
 preference ON, a root write to either channel appeared on the other at once: an EQ band
 under `eq`, the dynamics line under `dyn`, the fader under `fdrmute` (the pan stayed per
 side) and the delay under `hadly`. With `eq`, `dyn` or `fdrmute` OFF the same write stayed
-on the channel it was written to (firmware 4.06; `hadly` OFF was not tried).
+on the channel it was written to (firmware 4.06; `hadly` OFF was not tried). With every
+preference ON, a scribble colour written alone to one channel of a linked pair appeared on the
+other, and so did a trim and a polarity (the `/preamp` line, under `hadly`). x32scene mirrors
+the colour whatever the preferences say, inferred from saved scenes, where linked pairs agree
+in colour; the colour with every preference OFF was not tried. The icon stays per side, like
+the name: linked pairs in saved scenes carry different icons.
 
 The consequence: **writing one side of a linked pair is not durable.** Anything that copies
 or sets a send must write **both sides** of a linked pair. x32scene does this by default and

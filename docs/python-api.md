@@ -25,7 +25,7 @@ signatures; they are the reference, and they do not go stale.
 | Layer | Import | What lives there |
 |---|---|---|
 | Model | `from x32scene import Scene, Line` | parse, address, edit and dump a file |
-| Tables | `x32scene.tables`, `x32scene.tables_fx`, `x32scene.tables_steps` | the console's enumerations and token formats; the steps the desk keeps a channel's gate, compressor, EQ and low-cut values on (`nearest_step(path, args, i)`) |
+| Tables | `x32scene.tables`, `x32scene.tables_fx`, `x32scene.tables_steps`, `x32scene.tables_routing` | the console's enumerations and token formats; the tokens each `/config/routing` block accepts (`routing_vocab(key, block)`, re-exported by `tables`); the steps the desk keeps a channel's gate, compressor, EQ and low-cut values on (`nearest_step(path, args, i)`) |
 | Services | `x32scene.services.<name>` | one concern each: transforms, routing, presets, fx, iem, diff, snippets, preflight, osc … |
 | Orchestrators | `x32scene.orchestrators.band_swap` | multi-step workflows: plan → apply → verify → save |
 
@@ -98,11 +98,12 @@ One concern per module. The ones a script reaches for first:
 
 | Module | Does |
 |---|---|
-| `transforms` | names, faders, mutes, pan, LR assign, head amps, output taps |
+| `transforms` | names, faders, mutes, pan, LR assign, head amps, output taps; a strip's scribble colour and icon: `set_scribble(sc, strip, colour=None, icon=None, linked=None)`, the colour mirrored to a linked partner and the icon not, and `colour_token(text)`, a token or a plain name in either case to the token |
 | `groups` | DCA and mute-group membership: `dca_members(sc)`, `mute_members(sc)` and `dca_names(sc)` read it; `set_dca(sc, strip, dca, on, linked=None)` and `set_mute_group(sc, strip, group, on, linked=None)` set it, mirrored to a stereo-linked partner while the `fdrmute` link preference is ON, and return the strip paths edited |
 | `stagebox` | channels moved onto AES50 stage-box inputs, head amps travelling with them |
-| `channelfx` | EQ bands, low cut, compressor, gate — the per-strip processing |
-| `routing`, `routing_out`, `routing_edit`, `routing_userpatch` | resolve a channel to its source through the bank `/config/routing` selects (`input_bank(sc)`, `IN` or `PLAY`; `bank=` on `unwritten_in_block`, `uin_in_index` and `resolve_in_slot_number` reads the other) and the record map; the outputs a bus feeds, the jack and the AES50 or card destination carrying a main output, and every destination a user-out slot feeds (`user_out_readers`); set inputs, outputs and routing banks (`routing_edit`), and the user patch (`routing_userpatch`): a user-in slot's source (`set_user_in(sc, slot, source)`, which returns the source before and after in words) and a card record track's through its user-out slot (`set_record`, `record_slot`, `encode_out_source`, `record_row`) |
+| `channelfx` | EQ bands, low cut, compressor, gate — the per-strip processing; `set_eq_on(sc, strip, on, linked=None)` switches the whole EQ |
+| `preamp` | a channel's or aux-in's trim and polarity: `set_preamp(sc, strip, trim=None, invert=None, linked=None)`, mirrored under `hadly`; `trim_token(db)` gives the token for a multiple of 0.5 from -18 to +18 |
+| `routing`, `routing_out`, `routing_edit`, `routing_userpatch` | resolve a channel to its source through the bank `/config/routing` selects (`input_bank(sc)`, `IN` or `PLAY`; `bank=` on `unwritten_in_block`, `uin_in_index` and `resolve_in_slot_number` reads the other) and the record map; the outputs a bus feeds, the jack and the AES50 or card destination carrying a main output, every strip and destination a user-in slot feeds (`user_in_readers`), and every destination a user-out slot feeds (`user_out_readers`); set inputs, outputs and routing banks (`routing_edit`), and the user patch (`routing_userpatch`): a user-in slot's source (`set_user_in(sc, slot, source)`, which returns the source before and after in words) and a card record track's through its user-out slot (`set_record`, `record_slot`, `encode_out_source`, `record_row`) |
 | `iem` | monitor mixes: one send, a whole mix copied, pair-aware targets; `set_send_tap(sc, strip, bus, tap, linked=None)` writes a send's tap point on the odd bus's line and returns every path written |
 | `buses` | `channel_names(sc)` and `bus_names(sc)` by number; `bus_rows(sc) -> list[BusRow]`, each mix bus's name, its pair's link, the FX slot and type it feeds, and its sends counted by tap |
 | `buslink` | link or unlink a stereo bus pair as the desk does: `set_bus_link(sc, bus, on) -> BusLinkEdit`; `relinked_pairs(a, b, paths)` for the pairs whose link differs that `paths` carry a line of |

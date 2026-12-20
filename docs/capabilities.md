@@ -81,10 +81,11 @@ mirror and take no `--no-link`. The rest address a slot, a channel, an output, a
 | `rename`, `set-fader`, `set-mute`, `set-pan` | a strip's name, fader, mute, pan |
 | `set-dca STRIP DCA on\|off`, `set-mute-group STRIP GROUP on\|off` | a strip's membership of a DCA (1–8) or a mute group (1–6) |
 | `set-assign STRIP --lr on\|off` | whether a channel, aux-in, FX return or bus is assigned to the main LR bus |
-| `set-eq STRIP BAND`, `set-lowcut`, `set-comp`, `set-gate` | one EQ band, the low cut, the compressor, the gate, by parameter |
+| `set-eq STRIP [BAND]`, `set-lowcut`, `set-comp`, `set-gate` | one EQ band or the whole EQ on or off, the low cut, the compressor, the gate, by parameter |
+| `set-scribble STRIP`, `set-preamp STRIP` | a strip's scribble colour, mirrored to a linked partner, and its icon, never mirrored; a channel's or aux-in's trim (0.5 dB steps) and polarity |
 | `set-fx SLOT` | an effect's type (parameters reset to the desk's own defaults), source, and parameters by name, formatted like the desk's token |
 | `set-input CH` | a channel's input source by name (`"aes50-a 3"`, `"card 7"`), through the slot the scene's input routing reads it on, or a slot number |
-| `set-user-in SLOT SOURCE` | a user-in slot's input source by name (`"aes50-a 13"`, `"card 7"`), for everything that reads the slot; head amps stay where they are |
+| `set-user-in SLOT SOURCE` | a user-in slot's input source by name (`"aes50-a 21"`, `"card 7"`), for everything that reads the slot, which it names; head amps stay where they are |
 | `move-inputs CH:IN… --to A\|B` | a set of channels onto stage-box inputs, each one's head-amp gain and phantom travelling with it (`--no-gain` leaves them); all-or-nothing, and refused when it would also re-source or re-gain a channel it did not name |
 | `set-output BANK N` | an output's source (`"bus 12"`, `"direct out ch 5"`), tap point and polarity |
 | `set-record TRACK SRC` | a USB card record track's source (`"Output 9"`, `"P16 5"`, `"Local input 5"`), written into the user-out slot its card block reads, naming every other destination that slot feeds; refused for a track whose card block is not user-out |
