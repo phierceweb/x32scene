@@ -232,6 +232,19 @@ def _add_edits(sub, _out, _strip_arg) -> None:
     s.add_argument("--invert", **_choice("on", "off"), help="polarity, in either case")
     s.add_argument("--no-link", action="store_true", help=nolink_help)
     s.set_defaults(knobs={"--trim": "trim", "--invert": "invert"})
+    s = sub.add_parser("set-headamp", help="set a head amp's gain and +48V phantom power, by the "
+                                           "channel that reads it or by input")
+    s.add_argument("scene")
+    s.add_argument("ch", type=int, nargs="?", metavar="CH", help="channel 1-32")
+    s.add_argument("--input", metavar="SOURCE", help='in place of CH: "local 5", "aes50-a 21", '
+                   'any source `inputs` prints for a local or AES50 input, or 1-128')
+    _out(s)
+    s.add_argument("--gain", type=float, metavar="DB", help="-12 to +60 in 0.5 dB steps")
+    s.add_argument("--phantom", **_choice("on", "off"), help="+48V, in either case")
+    s.add_argument("--no-link", action="store_true",
+                   help="edit only this head amp in the file; a desk with hadly ON still "
+                        "copies gain and +48V across a linked pair")
+    s.set_defaults(knobs={"--gain": "gain", "--phantom": "phantom"})
     s = sub.add_parser("set-scribble", help="set a strip's scribble colour and icon")
     s.add_argument("scene")
     s.add_argument("strip", type=_strip_arg)

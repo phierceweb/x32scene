@@ -1,5 +1,5 @@
-"""The generated calls of ``setter_inputs`` for setters outside one strip line: names, head
-amps, sends, buses, effects, routing, presets and moves between channels or scenes."""
+"""The generated calls of ``setter_inputs`` for setters outside one strip line: names, sends,
+buses, effects, routing, presets and moves between channels or scenes."""
 
 import re
 
@@ -42,25 +42,6 @@ SETTERS.update({
 def set_pan(a):
     strip, pan = a.strip({**SENDERS, "/bus": 16}), a(range(-100, 101), (-101, 101, NAN), ("x",))
     return Call(lambda sc: transforms.set_pan(sc, strip, pan), pair(strip) + "/mix", note=f"{strip} {pan}")
-
-
-def _headamp_args(a):
-    return a.some(gain_db=lambda: a.num(-12, 60), phantom=lambda: flag(a))
-
-
-@setter
-def set_headamp_index(a):
-    idx, kw = a(range(128), (-1, 128)), _headamp_args(a)
-    return Call(lambda sc: transforms.set_headamp_index(sc, idx, **kw), f"/headamp/{idx:03d}",
-                note=f"{idx} {kw}", aim=(f"/headamp/{idx:03d}", ("cut",), 1))
-
-
-@setter
-def set_headamp(a):
-    kind, n, kw = a(("local", "aesa", "aesb"), ("aesc",)), a(range(1, 33), (0, 49)), _headamp_args(a)
-    line = f"/headamp/{({'local': 0, 'aesa': 32}.get(kind, 80)) + n - 1:03d}"
-    return Call(lambda sc: transforms.set_headamp(sc, kind, n, **kw), line, note=f"{kind} {n} {kw}",
-                aim=(line, ("cut",), 1))
 
 
 @setter

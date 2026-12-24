@@ -24,7 +24,7 @@ A file's kind comes from its extension. For a name with none of `.scn`, `.snp`, 
 `.efx`, `.rou`, `.shw` (`gig.scn.bak`, `backup`), put `--kind KIND` before the command —
 `x32scene --kind scn info gig.scn.bak` — and that file gets KIND's shape check; a file named
 with one of the six keeps its own, so a preset beside it is still checked as a preset. The
-same kind decides the `.scn`-only refusal of `swap-strips`, `move-strip` and
+same kind decides the `.scn`-only refusal of `set-headamp`, `swap-strips`, `move-strip` and
 `reorder-strips` and the needs-a-scene refusal of `preflight --regenerate`. Without
 `--kind`, such a file is only checked for being empty.
 
@@ -101,7 +101,9 @@ meaningful. `set-fx`, `set-input`, `set-user-in`, `move-inputs`, `set-output`, `
 `set-routing` address a slot, a channel, an output, a record track or a bank rather than a
 strip, and take no `--no-link`;
 `set-bus-link` addresses a bus pair. `set-send-tap` addresses one strip's send to a bus pair and
-mirrors to a stereo-linked strip unless `--no-link`. `swap-strips`, `move-strip` and `reorder-strips` move whole
+mirrors to a stereo-linked strip unless `--no-link`. `set-headamp` addresses a head amp, by a
+channel or by its input, and mirrors under `hadly` to the head amp of the stereo-linked partner of
+each channel that reads it, unless `--no-link`. `swap-strips`, `move-strip` and `reorder-strips` move whole
 channel strips.
 
 | Command | Arguments | Flags |
@@ -116,6 +118,7 @@ channel strips.
 | `set-assign SCENE STRIP -o OUT` | the strip's LR assign: STRIP is a channel 1–32, `/auxin/NN`, `/fxrtn/NN` or `/bus/NN`, the strips whose `/mix` line has six fields. Mirrors under the `fdrmute` link preference. Exit 1 with nothing written for a matrix, `/main/st`, `/main/m` or a DCA (`has no LR assign`), a `/mix` line of fewer than six fields on either side of a pair, or no `--lr`. Carried by `snippet --edit` | `--lr on\|off` (either case), `--no-link` |
 | `set-eq SCENE STRIP [BAND] -o OUT` | BAND is needed with `--type`, `--freq`, `--gain` or `--q`; `--on` / `--off` switch the strip's whole EQ, on any strip with an `/eq` line, and mirror under the `eq` link preference as a band does. With BAND, a band flag and `--on` or `--off`, both lines are written. Exit 1 with nothing written for a band flag with no BAND, a BAND with no band flag, or a strip with no `/eq` line. Carried by `snippet --edit` | `--type`, `--freq`, `--gain`, `--q`, `--on` / `--off`, `--no-link` |
 | `set-preamp SCENE STRIP -o OUT` | a channel's or `/auxin/NN`'s trim and polarity, the first two fields of its `/preamp` line; the low cut stays as it is. The desk applies trim to a digital source; an analog input's gain is its head amp's. `--trim` takes −18 to +18 dB in 0.5 dB steps, written with one decimal; `--invert` takes `on` or `off` in either case. Mirrors under the `hadly` link preference, as `set-lowcut` does. Exit 1 with nothing written for a quarter step or a trim out of range, a strip other than a channel or aux-in (an FX return, a bus, a matrix), a `/preamp` line missing on either side of a pair, or neither flag. Carried by `snippet --edit` | `--trim DB`, `--invert on\|off`, `--no-link` |
+| `set-headamp SCENE CH -o OUT` or `set-headamp SCENE --input SOURCE -o OUT` | a head amp's gain and +48V phantom power, the two fields of its `/headamp/NNN` line; a field whose flag is not given stays as it is. CH is a channel 1–32, for the head amp it reads through the routing; SOURCE is the input itself, whether or not a channel reads it, in the words `set-user-in` takes: `"local 5"`, `"aes50-b 7"`, the label `inputs` prints (`"AES50-A input 3"`) or 1–128. `--gain` takes −12 to +60 dB in 0.5 dB steps, written with one decimal; `--phantom` takes `on` or `off` in either case. Mirrors under the `hadly` link preference: the same fields go to the head amp of the stereo-linked partner of each channel that reads this one. `--no-link` writes one side in the file, and a desk with `hadly` ON still copies gain and +48V across a linked pair ([console-behavior.md](console-behavior.md#stereo-linked-pairs-reconcile-on-recall)). Prints `set /headamp/NNN (SOURCE): …`, naming each head amp mirrored to. Exit 1 with nothing written for neither or both of CH and `--input`, neither `--gain` nor `--phantom`, a gain off the step or out of range, a channel outside 1–32, an unknown source, a channel or source with no head amp (only a local or AES50 input has one), a `/headamp` line missing or short on either side of a pair, or a file that is not a `.scn`. Carried by `snippet --edit`, for `load`: the snippet's header names no channel for a head amp, and a desk slot recalls head amps by the channels its header names ([console-behavior.md](console-behavior.md#the-desks-own-show-memory)) | `--input SOURCE`, `--gain DB`, `--phantom on\|off`, `--no-link` |
 | `set-lowcut SCENE STRIP -o OUT` | | `--on` / `--off`, `--freq`, `--no-link` |
 | `set-comp SCENE STRIP -o OUT` | | `--thr`, `--ratio`, `--makeup`, `--attack`, `--release`, `--on` / `--off`, `--knee` (a whole number 0–5), `--det PEAK\|RMS` (either case), `--hold` (0.02–2000 ms), `--no-link` |
 | `set-gate SCENE STRIP -o OUT` | | `--thr`, `--range`, `--attack`, `--release`, `--on` / `--off`, `--hold` (0.02–2000 ms), `--no-link` |

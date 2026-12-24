@@ -89,6 +89,16 @@ def rename_channel(scene: Scene, ch: int, name: str) -> None:
 HEADAMP_MIN_DB, HEADAMP_MAX_DB = -12.0, 60.0
 
 
+def headamp_gain_token(db: float) -> str:
+    """The token for a head-amp gain of ``db``: a multiple of 0.5 from -12 to +60, one decimal."""
+    ok = (isinstance(db, (int, float)) and not isinstance(db, bool)
+          and HEADAMP_MIN_DB <= db <= HEADAMP_MAX_DB and float(2 * db).is_integer())
+    if not ok:
+        raise ValueError(f"gain must be a multiple of 0.5 dB from {HEADAMP_MIN_DB:g} to "
+                         f"{HEADAMP_MAX_DB:+g}, got {db!r}")
+    return f"{db + 0.0:+.1f}"
+
+
 _HEADAMP_GAIN = re.compile(r"[+-](?:0|[1-9]\d?)\.\d", re.ASCII)
 
 
@@ -101,16 +111,14 @@ def headamp_fields_ok(args: Sequence[str]) -> bool:
 
 def set_headamp_index(scene: Scene, idx: int, gain_db: float | None = None,
                       phantom: bool | None = None) -> None:
-    """Set analog gain and/or +48V on a raw ``/headamp/NNN`` index, both or neither."""
+    """Set analog gain, in 0.5 dB steps, and/or +48V on a raw ``/headamp/NNN`` index, both or
+    neither."""
     draft = Draft(scene)
     line = draft.get(_ha(idx))
     if line is None:
         raise KeyError(f"no /headamp/{idx:03d}")
     if gain_db is not None:
-        if not HEADAMP_MIN_DB <= gain_db <= HEADAMP_MAX_DB:
-            raise ValueError(f"gain must be {HEADAMP_MIN_DB:g}..{HEADAMP_MAX_DB:+g} dB, "
-                             f"got {gain_db}")
-        line.set_arg(0, f"{gain_db:+.1f}")
+        line.set_arg(0, headamp_gain_token(gain_db))
     if phantom is not None:
         line.set_arg(1, "ON" if phantom else "OFF")
     draft.write()
@@ -118,7 +126,7 @@ def set_headamp_index(scene: Scene, idx: int, gain_db: float | None = None,
 
 def set_headamp(scene: Scene, kind: str, n: int, gain_db: float | None = None,
                 phantom: bool | None = None) -> None:
-    """Set analog gain and/or +48V on a physical input (kind: local / aesa / aesb).
+    """Set gain, in 0.5 dB steps, and/or +48V on a physical input (kind: local / aesa / aesb).
 
     This is the real preamp (``/headamp/NNN``), not the channel's digital trim.
     """

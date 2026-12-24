@@ -91,12 +91,12 @@ structural invariants; `presets-diff` of a channel-preset folder against a scene
 `live-diff` of the desk against a file.
 
 **Editing.** Strip settings (name, fader, mute, pan, EQ, low cut, compressor, gate), FX
-slots by parameter name, a channel's input source, a set of channels moved to stage-box
-inputs with their head amps, an output's feed, the routing banks.
+slots by parameter name, a head amp's gain and +48V, a channel's input source, a set of
+channels moved to stage-box inputs with their head amps, an output's feed, the routing banks.
 Values are written in the console's own token formats and checked against its vocabularies.
-Fader, mute, EQ, low cut, compressor and gate edits are mirrored to a stereo-linked partner
-unless told not to; a name and a pan stay per side, and the FX, input, stage-box, output
-and routing edits never mirror.
+Fader, mute, EQ, low cut, compressor, gate and head-amp edits are mirrored to a stereo-linked
+partner unless told not to; a name and a pan stay per side, and the FX, input-source,
+stage-box, output and routing edits never mirror.
 
 **Carrying between scenes.** `transplant` copies chosen lines from one scene into another
 and touches nothing else: a whole monitor mix (the bus strip and every send into it), any
@@ -172,6 +172,7 @@ x32scene diff a.scn b.scn [--by-strip]     # what changed
 x32scene history PATH… --dir DIR           # one parameter across a library
 x32scene set-eq | set-comp | set-gate | set-lowcut | set-preamp | set-fader | set-mute | set-pan | set-dca | set-mute-group | set-assign | rename | set-scribble   scene.scn STRIP … -o out.scn
 x32scene set-fx | set-input | set-output | set-routing   scene.scn … -o out.scn
+x32scene set-headamp scene.scn 5 --gain 30 -o out.scn      # a head amp's gain and +48V, by channel or --input
 x32scene move-inputs scene.scn 1:1 2:2 --to B -o out.scn   # channels onto stage-box inputs
 x32scene set-bus-link scene.scn 13 on -o out.scn           # link a bus pair as the desk does
 x32scene transplant src.scn dst.scn -o out.scn --bus 1 --path /headamp/000 --ch 3 --scope eq
@@ -185,7 +186,7 @@ x32scene watch reference.scn [--seconds N] [--snippet rehearsal.snp]         # a
 x32scene load scene.scn | delta.snp [--passes N]                             # onto the desk, read back until it holds
 ```
 
-The block above is a summary; all 63 commands, every flag and every environment variable
+The block above is a summary; all 64 commands, every flag and every environment variable
 are in [docs/cli.md](https://github.com/phierceweb/x32scene/blob/main/docs/cli.md). Example
 inputs: [`config/example-preflight.json`](https://github.com/phierceweb/x32scene/blob/main/config/example-preflight.json),
 [`config/example-plan.json`](https://github.com/phierceweb/x32scene/blob/main/config/example-plan.json),

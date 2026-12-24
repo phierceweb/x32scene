@@ -118,10 +118,11 @@ def _validate_channels(plan: dict) -> None:
             raise ValueError(f"channel {ch}: fader must be {T.LEVEL_MIN_DB:g}.."
                              f'{T.LEVEL_MAX_DB:+g} dB or "-oo"/"oo" (synonyms here), '
                              f"got {spec['fader']!r}")
-        if "gain_db" in spec and not (_is_number(spec["gain_db"])
-                                      and T.HEADAMP_MIN_DB <= spec["gain_db"] <= T.HEADAMP_MAX_DB):
-            raise ValueError(f"channel {ch}: gain_db must be {T.HEADAMP_MIN_DB:g}.."
-                             f"{T.HEADAMP_MAX_DB:+g} dB, got {spec['gain_db']!r}")
+        if "gain_db" in spec:
+            try:
+                T.headamp_gain_token(spec["gain_db"])
+            except ValueError as e:
+                raise ValueError(f"channel {ch}: gain_db {str(e).removeprefix('gain ')}") from e
         _sections.validate_channel_proc(ch, spec)
 
 

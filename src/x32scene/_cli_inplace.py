@@ -5,7 +5,7 @@ from __future__ import annotations
 
 from pw_foundation.exceptions import InvalidInputError
 
-from ._cli_files import read_lf
+from ._cli_files import file_kind, read_lf
 from ._cli_presets import apply_preset_edit
 from ._cli_record import USER_PATCH_COMMANDS, user_patch_edit
 from ._cli_sends import SEND_COMMANDS, send_tap_edit
@@ -13,15 +13,17 @@ from .model import Scene
 from .services import channelfx as _cfx
 from .services import fx as _fx
 from .services import groups as G
+from .services import headamp as _ha
 from .services import preamp as _pre
 from .services import routing_edit as _rt
 from .services.routing import PLAY_NOTE, routing_switch
 from .services import transforms as T
+from .tables import decode_source
 
 
 def _mirrored(paths: list[str]) -> str:
-    """Name the partner strip a stereo link added, so a 2-line edit never reads as 1."""
-    return f" (mirrored to {paths[1]})" if len(paths) > 1 else ""
+    """Name each partner a stereo link added, so a 2-line edit never reads as 1."""
+    return f" (mirrored to {', '.join(paths[1:])})" if len(paths) > 1 else ""
 
 
 def _on(args) -> bool | None:
@@ -46,6 +48,24 @@ def _set_eq(sc: Scene, args, linked: bool | None) -> str:
     return f"set {args.strip} {', '.join(did)}{_mirrored(edited)}"
 
 
+def _set_headamp(sc: Scene, args, linked: bool | None) -> str:
+    if file_kind(args.scene) != "scn":
+        raise InvalidInputError(f"set-headamp edits a scene (.scn) only, not {args.scene}")
+    if args.ch is None and args.input is None:
+        raise InvalidInputError("name a channel 1-32 or --input SOURCE")
+    if args.ch is not None and args.input is not None:
+        raise InvalidInputError("name a channel or --input SOURCE, not both")
+    kw = {"gain_db": args.gain, "linked": linked,
+          "phantom": None if args.phantom is None else args.phantom == "on"}
+    edited = (_ha.set_input_headamp(sc, args.input, **kw) if args.ch is None
+              else _ha.set_channel_headamp(sc, args.ch, **kw))
+    gain, phantom = sc.get(edited[0]).args[:2]
+    did = [] if args.gain is None else [f"gain {gain}"]
+    did += [] if args.phantom is None else [f"phantom {phantom}"]
+    return (f"set {edited[0]} ({decode_source(int(edited[0][-3:]) + 1)}): "
+            f"{', '.join(did)}{_mirrored(edited)}")
+
+
 def require_a_knob(args) -> None:
     """Refuse a zero-flag edit — args.knobs (flag -> dest) is declared per editor in the
     `_parsers*` modules. `is` checks: 0.0 == False, and a zero-valued knob is a real edit."""
@@ -57,7 +77,8 @@ def require_a_knob(args) -> None:
 
 IN_PLACE = frozenset({"set-comp", "set-gate", "set-lowcut", "set-eq", "set-fader",
                       "set-mute", "set-dca", "set-mute-group", "set-pan", "set-assign",
-                      "rename", "set-scribble", "set-preamp", "apply-preset", "set-fx", "apply-fx",
+                      "rename", "set-scribble", "set-preamp", "set-headamp",
+                      "apply-preset", "set-fx", "apply-fx",
                       "set-routing", "set-input", "set-output", "apply-routing"}
                      ) | SEND_COMMANDS | USER_PATCH_COMMANDS
 
@@ -66,7 +87,7 @@ def apply_edit(sc: Scene, args) -> str:
     """Apply one IN_PLACE edit command to ``sc`` and say what changed."""
     linked = False if getattr(args, "no_link", False) else None
     if args.cmd in ("set-comp", "set-gate", "set-lowcut", "set-eq", "set-fx", "set-output",
-                    "set-assign", "set-scribble", "set-preamp"):
+                    "set-assign", "set-scribble", "set-preamp", "set-headamp"):
         require_a_knob(args)
     if args.cmd == "set-comp":
         edited = _cfx.set_comp(sc, args.strip, thr=args.thr, ratio=args.ratio,
@@ -102,6 +123,8 @@ def apply_edit(sc: Scene, args) -> str:
     elif args.cmd == "set-preamp":
         inv = None if args.invert is None else args.invert == "on"
         edited = _pre.set_preamp(sc, args.strip, trim=args.trim, invert=inv, linked=linked)
+    elif args.cmd == "set-headamp":
+        return _set_headamp(sc, args, linked)
     elif args.cmd == "set-scribble":
         edited = T.set_scribble(sc, args.strip, colour=args.colour, icon=args.icon, linked=linked)
         did = [] if args.colour is None else [f"colour {T.colour_token(args.colour)}{_mirrored(edited)}"]

@@ -87,7 +87,7 @@ Any other key is an error. Keys beginning `_` are comments and are ignored.
 | `name` | string; the scribble-strip name |
 | `preset` | path to a `.chn`, resolved **relative to the plan file** (absolute wins) |
 | `scopes` | list from `ha scribble gate comp eq sends mainfader insert automix`; limits what the preset carries. Omitted, a preset header's section flags decide, as `apply-preset` does ([format.md](format.md#channel-presets-chn)), and the report names each channel's skipped scopes |
-| `gain_db` | −12…+60, the analog head amp — not the channel's digital trim |
+| `gain_db` | −12…+60 in 0.5 dB steps, the analog head amp — not the channel's digital trim; a value between two steps is refused |
 | `phantom` | `true`/`false`; a JSON string is refused |
 | `fader` | −90…+10 dB, or `"-oo"` / `"oo"` (synonyms here) |
 | `mute` | `true`/`false`; `true` = muted |
@@ -116,7 +116,7 @@ Naming `gain_db` or `phantom` on a channel whose source, after the plan's `routi
 channel whose source `inputs` reads as `?`. A `preset` carrying a head-amp
 line is not refused there: that line is skipped. See [format.md](format.md#the-number-one-trap-gain-and-phantom-are-not-on-the-channel).
 
-**Processing written by a plan does not mirror to a stereo-linked partner.** A plan names
+**Processing and head amps written by a plan do not mirror to a stereo-linked partner.** A plan names
 its channels explicitly, so mirroring would write a path the plan never asked for — and
 the verify step would then refuse the whole run. Name both sides of a linked pair
 yourself; `band-setup` names a channel `preset` whose partner is not given the same preset

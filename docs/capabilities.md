@@ -74,7 +74,8 @@ Every edit writes a new file and reports exactly what it wrote. The strip editor
 strip — a channel number or a path like `/bus/01` — and mirror to the partner of a
 stereo-linked pair unless told `--no-link`. `rename` and `set-pan` are the exceptions
 among them: a linked pair's names and pans are individually meaningful, so they never
-mirror and take no `--no-link`. The rest address a slot, a channel, an output, a bank or a second scene.
+mirror and take no `--no-link`. The rest address a slot, a channel, an input, an output, a
+bank or a second scene.
 
 | Command | Sets |
 |---|---|
@@ -83,6 +84,7 @@ mirror and take no `--no-link`. The rest address a slot, a channel, an output, a
 | `set-assign STRIP --lr on\|off` | whether a channel, aux-in, FX return or bus is assigned to the main LR bus |
 | `set-eq STRIP [BAND]`, `set-lowcut`, `set-comp`, `set-gate` | one EQ band or the whole EQ on or off, the low cut, the compressor, the gate, by parameter |
 | `set-scribble STRIP`, `set-preamp STRIP` | a strip's scribble colour, mirrored to a linked partner, and its icon, never mirrored; a channel's or aux-in's trim (0.5 dB steps) and polarity |
+| `set-headamp CH`, `set-headamp --input SOURCE` | a head amp's gain (0.5 dB steps) and +48V, by a channel that reads it or by its local or AES50 input (`"local 5"`, `"aes50-b 7"`), mirrored to a linked partner's head amp; takes `--no-link` |
 | `set-fx SLOT` | an effect's type (parameters reset to the desk's own defaults), source, and parameters by name, formatted like the desk's token |
 | `set-input CH` | a channel's input source by name (`"aes50-a 3"`, `"card 7"`), through the slot the scene's input routing reads it on, or a slot number |
 | `set-user-in SLOT SOURCE` | a user-in slot's input source by name (`"aes50-a 21"`, `"card 7"`), for everything that reads the slot, which it names; head amps stay where they are |

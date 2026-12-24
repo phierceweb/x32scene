@@ -107,7 +107,8 @@ channel number**:
 | `032`–`079` | AES50-A 1–48 |
 | `080`–`127` | AES50-B 1–48 |
 
-`/headamp/003 +19.0 OFF` = +19 dB, phantom off.
+`/headamp/003 +19.0 OFF` = +19 dB, phantom off. Gain is written with one decimal, `-12.0` …
+`+60.0`, and `+0.0` for zero, in 0.5 dB steps (OSC reference).
 
 The address space reserves 32 slots for local inputs across the console family; a given
 model only populates as many as it has jacks (an X32 Rack fills `000`–`015` and leaves

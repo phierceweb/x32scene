@@ -3,6 +3,21 @@
 All notable changes to this project are documented here.
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versioning: [SemVer](https://semver.org/).
 
+## [0.19.0] — 2026-12-23
+
+### Added
+- `set-headamp SCENE CH -o OUT` sets the gain (−12 to +60 dB in 0.5 dB steps) and +48V of the
+  head amp a channel reads, and `set-headamp SCENE --input SOURCE -o OUT` those of a local or
+  AES50 input, mirrored under `hadly`. Library: `headamp.set_channel_headamp`,
+  `headamp.set_input_headamp` and `headamp.headamp_targets`.
+
+### Changed
+- A band plan's `gain_db`, `transforms.set_headamp_index` and `transforms.set_headamp` refuse a
+  gain off the 0.5 dB step and write `+0.0` for a negative zero. Library:
+  `transforms.headamp_gain_token` gives all three their token, and raises `ValueError` for
+  anything but an int or a float, a bool included.
+- Requires `pw-foundation~=1.3`.
+
 ## [0.18.0] — 2026-12-19
 
 ### Added
@@ -831,6 +846,7 @@ First release.
 - `docs/capabilities.md`, `format.md`, `console-behavior.md` (including how a file reaches
   the desk and what the desk snaps or rejects), `routing.md`, `stage-sidecar.md`.
 
+[0.19.0]: https://github.com/phierceweb/x32scene/compare/v0.18.0...v0.19.0
 [0.18.0]: https://github.com/phierceweb/x32scene/compare/v0.17.0...v0.18.0
 [0.17.0]: https://github.com/phierceweb/x32scene/compare/v0.16.0...v0.17.0
 [0.16.0]: https://github.com/phierceweb/x32scene/compare/v0.15.0...v0.16.0

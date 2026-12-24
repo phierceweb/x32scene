@@ -102,10 +102,10 @@ with a one-sided send level and tap loaded and came back with both sides at the 
 channel's values, the odd side's edit gone. Recall from a USB stick on the desk has not
 been watched.
 
-The head amps follow the same rule when the `hadly` link preference is ON: a root write of
-`+6.0` to the head amp feeding the odd channel of a linked pair put `+6.0` on the head amp
-feeding the even channel within a second, and writing the first back took the second back
-with it (firmware 4.06, an AES50 stage-box pair).
+The head amps follow the same rule when the `hadly` link preference is ON, gain and +48V alike:
+a root write of either to the head amp feeding one channel of a linked pair reached the head
+amp feeding the other within about a second, from either side (firmware 4.06, an AES50
+stage-box pair). `set-headamp` mirrors both.
 
 A linked channel pair's processing follows its link preference the same way. With the
 preference ON, a root write to either channel appeared on the other at once: an EQ band

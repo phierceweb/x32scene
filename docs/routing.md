@@ -53,9 +53,9 @@ of all six aux ins.
 
 Every slot resolves through the bank `/config/routing` selects: `/config/routing/IN` under
 `REC`, `/config/routing/PLAY` under `PLAY`. So `inputs`, `report`, `preflight` (and its
-`--regenerate`), `set-input` and a plan's head amps describe what the channels hear with the
-switch as the file holds it; `move-inputs` counts readers through both banks; `load --keep`
-models the desk both as it stands and as it will stand after the write, so a kept
+`--regenerate`), `set-input`, `set-headamp` and a plan's head amps describe what the channels
+hear with the switch as the file holds it; `move-inputs` counts readers through both banks;
+`load --keep` models the desk both as it stands and as it will stand after the write, so a kept
 `/config/routing` keeps the desk's switch. `inputs` and `set-input` say in a note when the
 bank read is PLAY, and `inputs` notes a switch token that is neither `REC` nor `PLAY`, which
 reads the IN bank; `inputs --json` carries the token as `switch`.
