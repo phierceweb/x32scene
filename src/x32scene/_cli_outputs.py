@@ -11,7 +11,7 @@ _SECOND_OUTPUT = {"band-setup": "snippet", "watch": "snippet", "preflight": "reg
 
 def file_outputs(args) -> list[tuple[str, str]]:
     """(path, flag) for each file ``args`` will write; the directory outputs of
-    ``extract-preset --all`` and ``show-build`` are not files."""
+    ``extract-preset --all``, ``show-build`` and ``show-setup`` are not files."""
     outs = []
     if getattr(args, "out", None) is not None and not (args.cmd == "extract-preset" and args.all):
         outs.append((args.out, "-o"))
@@ -26,7 +26,7 @@ def refuse_unwritable_outputs(args) -> None:
     directory output that is not one, before any input is read."""
     for path, flag in file_outputs(args):
         refuse_unwritable(path, flag)
-    if args.cmd == "show-build":
+    if args.cmd in ("show-build", "show-setup"):
         refuse_not_directory(args.dir, "-o")
     elif args.cmd == "extract-preset" and args.all:
         refuse_not_directory(args.out, "-o")

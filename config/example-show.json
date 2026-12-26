@@ -1,0 +1,21 @@
+{
+  "_comment": "Example show plan for `x32scene show-setup PLAN -o DIR`: two bands sharing one desk. docs/show-plan.md explains every key. Scene paths are relative to this file. Both bands' cues name the same filters and strips, so each puts back whatever the other moved, as long as their channels read the same inputs.",
+  "show": "Club night",
+  "base": {"scene": "base.scn", "name": "Club base"},
+  "bands": {
+    "opener":    {"scene": "opener.scn", "recall": ["Opener stage", "Opener mixes"]},
+    "headliner": {"scene": "headliner.scn", "recall": ["Headliner stage", "Headliner mixes"]}
+  },
+  "cues": [
+    {"name": "Opener stage", "from": "opener", "filter": ["strip"], "strips": ["ch1-16"]},
+    {"name": "Opener mixes", "from": "opener", "filter": ["Send 1-8"], "strips": ["ch17-24"]},
+    {"name": "Headliner stage", "from": "headliner", "filter": ["strip"], "strips": ["ch1-16"]},
+    {"name": "Headliner mixes", "from": "headliner", "filter": ["Send 1-8"], "strips": ["ch17-24"]}
+  ],
+  "protect": [
+    {"filter": ["strip"], "strips": ["auxin", "main/st"]},
+    {"filter": ["EQ", "Gate & Comp"], "strips": ["ch17-24"]}
+  ],
+  "accept": ["/ch/32/mix/*"],
+  "pulls": "pulls"
+}

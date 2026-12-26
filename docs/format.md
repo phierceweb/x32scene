@@ -608,7 +608,8 @@ masks the console reads to decide what to recall:
 
 `eventtyp` bits 0–26 are the parameter families (preamp, config, EQ, gate & comp, insert,
 groups, fader/pan, mute, sends 1–8 / 9–12 / 13–16, M/C–LR, matrix sends, FX 1–8, monitor,
-talkback, routing, out patch, user in, user out); `channels` is one bit per channel;
+talkback, routing, out patch, user in, user out); a channel's `/delay` goes
+[with preamp](console-behavior.md#what-a-snippet-recall-writes). `channels` is one bit per channel;
 `auxbuses` is aux-ins 0–7, FX returns 8–15, mix buses 16–31; `maingrps` is matrix 0–5, main
 LR 6, main M/C 7, DCA 8–15. A full-desk snippet is `134217727 -1 -1 65535`. Bits 21–26
 were read from X32-Edit saves with one filter ticked: the protocol document swaps monitor

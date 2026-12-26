@@ -34,6 +34,8 @@ _SPLIT_MIX = {"ch": ["fader", "pan", "on", "st", "mono", "mlevel"], "auxin": Non
 _SPLIT_MIX["auxin"] = _SPLIT_MIX["fxrtn"] = _SPLIT_MIX["bus"] = _SPLIT_MIX["ch"]
 MIX_FIELD = {"on": 0, "fader": 1, "st": 2, "pan": 3, "mono": 4, "mlevel": 5}
 _SPLIT_MAIN = {"st": ["fader", "pan", "on"], "m": ["fader", "on"]}
+_MAIN_FIELD = {"on": 0, "fader": 1, "pan": 2}
+_SPLIT_DCA = [("fader", 1), ("on", 0)]
 _SPLIT_ROUTING = {"IN": ["1-8", "9-16", "17-24", "25-32", "AUX"],
                   "AES50A": ["1-8", "9-16", "17-24", "25-32", "33-40", "41-48"],
                   "AES50B": ["1-8", "9-16", "17-24", "25-32", "33-40", "41-48"],
@@ -80,6 +82,12 @@ class SnippetHeader:
             return None
         bit, mask, mbit = scope
         return bool(self.eventtyp >> bit & 1 and (mask is None or getattr(self, mask) >> mbit & 1))
+
+    def select(self, bit: int, mask: str | None, mbit: int | None) -> None:
+        """Set the filter and strip bits :func:`classify` gives for a path."""
+        self.eventtyp |= 1 << bit
+        if mask is not None:
+            setattr(self, mask, getattr(self, mask) | 1 << mbit)
 
     def describe(self) -> dict:
         """The masks as names: filters, and the strips per mask."""
@@ -181,33 +189,39 @@ def _padded_fields(ln: Line) -> list[str]:
     return re.findall(r"(?:^| )( *[^ ]+)", ln.raw[len(ln.path) + 1:])
 
 
+def _split(path: str) -> list[tuple[str, int]] | None:
+    """(sub-path, field index) per line a snippet writes in place of the scene line ``path``,
+    or None for a line it writes whole."""
+    parts = path.strip("/").split("/")
+    fam = parts[0]
+    if len(parts) == 3 and parts[2] == "mix":
+        if fam in _SPLIT_MIX:
+            return [(s, MIX_FIELD[s]) for s in _SPLIT_MIX[fam]]
+        if fam == "main" and parts[1] in _SPLIT_MAIN:
+            return [(s, _MAIN_FIELD[s]) for s in _SPLIT_MAIN[parts[1]]]
+    if fam == "dca" and len(parts) == 2:
+        return _SPLIT_DCA
+    if path == "/config/routing":
+        return [("routswitch", 0)]
+    if parts[:2] == ["config", "routing"] and len(parts) == 3 and parts[2] in _SPLIT_ROUTING:
+        return [(s, i) for i, s in enumerate(_SPLIT_ROUTING[parts[2]])]
+    return None
+
+
 def snippet_lines(ln: Line) -> list[str]:
     """The raw snippet line(s) for one scene line: verbatim, or split per field."""
-    parts = ln.path.strip("/").split("/")
-    fam = parts[0]
-    subs: list[str] | None = None
-    if fam in _SPLIT_MIX and len(parts) == 3 and parts[2] == "mix":
-        subs = _SPLIT_MIX[fam]
-        fields = _padded_fields(ln)
-        return [f"{ln.path}/{s} {fields[MIX_FIELD[s]]}" for s in subs
-                if MIX_FIELD[s] < len(fields)]
-    if fam == "main" and len(parts) == 3 and parts[2] == "mix" and parts[1] in _SPLIT_MAIN:
-        subs = _SPLIT_MAIN[parts[1]]
-    elif fam == "dca" and len(parts) == 2:
-        fields = _padded_fields(ln)
-        return [f"{ln.path}/{s} {fields[i]}" for s, i in (("fader", 1), ("on", 0))
-                if i < len(fields)]
-    elif fam == "config" and len(parts) == 3 and parts[1] == "routing" and parts[2] in _SPLIT_ROUTING:
-        subs = _SPLIT_ROUTING[parts[2]]
-    elif ln.path == "/config/routing":
-        return [f"{ln.path}/routswitch {f}" for f in _padded_fields(ln)[:1]]
-    if subs is None:
+    split = _split(ln.path)
+    if split is None:
         return [ln.raw]
     fields = _padded_fields(ln)
-    if fam == "main":  # fields are on, fader[, pan]; emitted fader, pan, on
-        order = {"on": 0, "fader": 1, "pan": 2}
-        return [f"{ln.path}/{s} {fields[order[s]]}" for s in subs if order[s] < len(fields)]
-    return [f"{ln.path}/{s} {f}" for s, f in zip(subs, fields, strict=False)]
+    return [f"{ln.path}/{s} {fields[i]}" for s, i in split if i < len(fields)]
+
+
+def field_of(path: str) -> tuple[str, int] | None:
+    """(scene path, field index) for a sub-path :func:`snippet_lines` writes: the field of the
+    combined line it carries. None for every other path."""
+    line, _, sub = path.rpartition("/")
+    return next(((line, i) for s, i in _split(line) or () if s == sub), None)
 
 
 @dataclass
@@ -242,9 +256,6 @@ def make_snippet(a: Scene, b: Scene, name: str, only=None) -> Snippet:
             if scope is None:
                 skipped.append(ln.path)
                 continue
-            bit, mask, mbit = scope
-            header.eventtyp |= 1 << bit
-            if mask is not None:
-                setattr(header, mask, getattr(header, mask) | 1 << mbit)
+            header.select(*scope)
             body.append(ln)
     return Snippet(Scene([Line.parse(header.line()), *body], True), header, skipped)

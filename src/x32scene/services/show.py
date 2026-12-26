@@ -7,6 +7,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 
 from ..model import Line, slot_number
+from ..tables import SHOW_SAFES
 from .headers import decode_header
 
 
@@ -37,6 +38,19 @@ class Show:
 # the MIDI command a cue sends on recall: type, channel, two parameters (program; controller
 # and value; note and velocity)
 MIDI_TYPES = {0: "none", 1: "program change", 2: "control change", 3: "note"}
+
+
+def show_safes(args: list[str]) -> list[str]:
+    """What the scene safes on a ``show`` line, whose fields are ``args``, keep a scene recall
+    from moving, in words. Raises ValueError for a field that is no bit mask."""
+    out = []
+    for token, names in zip(args[1:], SHOW_SAFES, strict=False):
+        try:
+            mask = int(token[1:], 2) if token.startswith("%") else int(token)
+        except ValueError:
+            raise ValueError(f"the show's safes read {token!r}, not a bit mask") from None
+        out += [name for i, name in enumerate(names) if mask >> i & 1]
+    return out
 
 
 def _is_int(tok: str) -> bool:
@@ -102,10 +116,14 @@ class Cue:
             raise ValueError(f"cue sub-numbers run 0-9, got {self.number!r}")
         return int(parts[0]) * 100 + int(parts[1]) * 10 + int(parts[2])
 
+    def fields(self) -> list[int | str]:
+        """The desk's nine: number, name, skip, scene, snippet, and a MIDI command, none."""
+        return [self.numb(), self.name, int(self.skip), -1 if self.scene is None else self.scene,
+                -1 if self.snippet is None else self.snippet, 0, 1, 0, 0]
+
     def line(self, index: int) -> str:
-        sc = -1 if self.scene is None else self.scene
-        sn = -1 if self.snippet is None else self.snippet
-        return f'cue/{index:03d} {self.numb()} "{self.name}" {int(self.skip)} {sc} {sn} 0 1 0 0'
+        return f"cue/{index:03d} " + " ".join(f'"{v}"' if isinstance(v, str) else str(v)
+                                               for v in self.fields())
 
 
 def parse_cue(text: str) -> Cue:

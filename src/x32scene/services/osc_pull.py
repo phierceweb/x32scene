@@ -134,7 +134,7 @@ def pull_lines(ip: str, paths: Sequence[str], *, port: int = X32_PORT,
             misses += 1
             if fail_fast is not None and not got and n_tried >= fail_fast and not confirmed:
                 if not (confirm and present()):
-                    raise absent(f"after {n_tried} queries")
+                    raise absent(f"after {n_tried} {'query' if n_tried == 1 else 'queries'}")
                 confirmed = True
             if give_up is not None and misses >= give_up:
                 if not still_there(since):
@@ -160,6 +160,33 @@ def pull_scene_like(reference: Scene, ip: str, *, port: int = X32_PORT,
     lines, missing = pull_lines(ip, paths, port=port, timeout=timeout,
                                 retries=retries, fail_fast=fail_fast, give_up=give_up,
                                 asked=asked, round_trips=round_trips, between=between)
+    return _under_header(reference, lines), missing
+
+
+def _under_header(reference: Scene, lines: list[str]) -> Scene:
     header = [reference.lines[0].raw] if (
         reference.lines and HEADER_RE.match(reference.lines[0].path)) else []
-    return Scene.parse("\n".join(header + lines) + "\n"), missing
+    return Scene.parse("\n".join(header + lines) + "\n")
+
+
+def pull_all(ip: str, paths: Sequence[str], *, port: int = X32_PORT,
+             timeout: float = 0.5) -> list[str]:
+    """``pull_lines`` for a caller half an answer is no use to: a path the desk does not
+    answer is asked again once the rest are in, and OscError names those still silent."""
+    lines, missing = pull_lines(ip, paths, port=port, timeout=timeout,
+                                fail_fast=min(3, len(paths)), give_up=GIVE_UP)
+    if missing:
+        more, silent = pull_lines(ip, missing, port=port, timeout=timeout)
+        if silent:
+            raise OscError(f"the desk did not answer {len(silent)} path(s), asked twice over: "
+                           f"{', '.join(silent[:8])}{', …' if len(silent) > 8 else ''}")
+        got = {line.split(" ", 1)[0]: line for line in lines + more}
+        lines = [got["/" + path] for path in paths]
+    return lines
+
+
+def pull_whole_scene(reference: Scene, ip: str, *, port: int = X32_PORT,
+                     timeout: float = 0.5) -> Scene:
+    """``pull_scene_like`` that raises OscError when a path stays unanswered."""
+    paths = [ln.path.lstrip("/") for ln in reference.lines if ln.path.startswith("/")]
+    return _under_header(reference, pull_all(ip, paths, port=port, timeout=timeout))

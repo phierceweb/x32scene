@@ -20,6 +20,7 @@ truth, and it is worth running before you trust any generated scene at a gig.
 - [Effect parameter order is real but type-specific](#effect-parameter-order-is-real-but-type-specific)
 - [Getting a file onto the desk](#getting-a-file-onto-the-desk)
 - [The desk's own show memory](#the-desks-own-show-memory)
+- [What a snippet recall writes](#what-a-snippet-recall-writes)
 - [The load test — the only ground truth](#the-load-test--the-only-ground-truth)
 
 ## The scene name comes from the filename, not the header
@@ -88,6 +89,11 @@ polarity), Output Patch (every `/outputs` bank and the user-out slots) and Routi
 routing banks and REC/PLAY). Everything `preflight` checks for the monitor skeleton sits in
 the last three. When a checked value did not take on recall, one of those groups being safed
 is the first thing to rule out.
+
+**Safe Main Levels.** While this preference (`/-prefs/safe_masterlevels`) is ON, neither a `/`
+root write nor a recalled scene moves the main LR and M/C faders, up or down. Their mutes move
+all the same, and so does a fader written at its own address (`/main/st/mix/fader`). While it
+is OFF, a root write and a recalled scene move both faders (firmware 4.06).
 
 ## Stereo-linked pairs reconcile on recall
 
@@ -252,6 +258,11 @@ Load buttons then push the values to the desk from there. Observed on a live con
   compressor's on switch, knee, detector and hold, its gate's on switch and hold, and its
   LR assign: a full pull matched the file in every value. The same lines as a snippet,
   and a second snippet setting each back, took over OSC line for line.
+- Show Control → Cues → Current Show → Import of a show file replaced every row of the
+  computer-side Cues, Scenes and Snippets tabs. With a desk connected it also wrote the file's
+  scene safes to the desk: a file with none set switched the desk's channel safe off, and a
+  file with that safe set switched it on again. The desk's show name, its slots and its mix
+  stayed as they were (firmware 4.06).
 - Library → Routing → Import + Load of a routing preset that changes a CARD block, with
   only Channel In, AES50 Out and Card Out ticked in Recall Patching Scope, changed exactly
   `/config/routing/CARD`.
@@ -301,11 +312,13 @@ pair as well, in either direction: turning `eq`, `dyn` or `fdrmute` ON copied on
 a pair already linked onto the other, turning one OFF moved nothing, and `hadly` was not
 toggled ([Linking or unlinking a pair](#linking-or-unlinking-a-pair)).
 A root write sets the node whatever the desk's safes say: with a channel safed
-(`/-show/showfile/show/chan32`), a root write of its pan still took. Safes govern recall,
-so a load through root writes ignores them, and so would ignore a scene header's own safes
-and a snippet's masks: `load` refuses such a file rather than write what a recall skips. Head amps on a stagebox read back late: of a
-1,146-line load, the dozen AES50 head amps were the lines still reading their old values
-0.2 s after the write, and held the new ones by the next pass.
+(`/-show/showfile/show/chan32`), a root write of its pan still took; the main faders under
+[Safe Main Levels](#scene-recall-is-scoped-and-channels-can-be-safed) are the exception. Safes
+govern recall, so a load through root writes ignores them, and so would ignore a scene header's
+own safes and a snippet's masks: `load` refuses such a file rather than write what a recall
+skips. Head amps on a stagebox read back late: of a 1,146-line load, the dozen AES50 head amps
+were the lines still reading their old values 0.2 s after the write, and held the new ones by
+the next pass.
 
 X32-Edit's Load pushes a file's lines from the computer. Loading the same file from a USB
 stick on the desk is the other route, through the desk's own recall and its header masks;
@@ -324,8 +337,14 @@ over OSC (observed on firmware 4.06). `x32scene desk` lists the occupied ones.
   channel mask the same way, so a snippet recalls head amps only for the channels it names.
   Send 1–8 is one category: a snippet cannot carry some of a strip's sends into buses 1–8
   without all of them.
+- `/save` answers with a status, 1 for saved and 0 for failed, and the protocol documentation
+  says that can come before the save is finished. It answers 0, and the slot stays as it was,
+  for a scene or snippet name with a letter past ASCII (`é`); a cue row holds such a name
+  (firmware 4.06). A slot answers `/node` with its index line only: its name, a snippet's
+  filter, a scene's safes and whether it holds data. What a slot holds cannot be read back over
+  OSC, so it is proven by recalling it and pulling the desk.
 - `/delete scene N` and `/delete snippet N` clear a slot.
-- `/-action/gocue N` fires cue slot N (an action the protocol text does not list; observed).
+- `/-action/gocue N` fires cue slot N (observed).
   The recall lands without the *Confirm Pop-Ups →
   Scene Load* prompt, which X32-Edit's Go and the desk's own Mixer Cues Load wait for while
   `/-prefs/confirm_sceneload` is ON; that preference is writable over OSC.
@@ -333,6 +352,40 @@ over OSC (observed on firmware 4.06). `x32scene desk` lists the occupied ones.
   `/-show/showfile/cue/NNN/*` fields directly gives contiguous slots. A cue slot's `/node`
   reply has no hasdata field, unlike a scene, snippet or library slot: an empty one reads
   `0 "" 0 -1 -1 0 1 0 0`.
+
+## What a snippet recall writes
+
+Recalling a snippet slot writes the lines its filter selected when it was saved, at the values
+they had then, and nothing else but what a linked pair copies (below). So a band whose rows are
+always fired together ends at the same values on every line they write, whatever was on the desk
+before. A line they do not write keeps what the last band's rows put there, until the base scene
+is recalled. `show-setup` works out what one band leaves in another from that, and `show-push`
+and `show-go` hold the desk to it.
+
+Observed on firmware 4.06: the rows of a show, cut by different filters, were fired with
+`/-action/gocue` and the whole desk was pulled after each changeover. Every line read as this
+says it should.
+
+**A linked pair.** A recalled line is copied across a linked pair, as a written one is
+([above](#stereo-linked-pairs-reconcile-on-recall)). Observed with every link preference ON
+(firmware 4.06) on a pair of channels, aux-ins, FX returns, buses and matrixes: a snippet that
+carries one side wrote both, and one that carries both unequal left both at the even side's
+values. That held for the colour, gate, dynamics, insert, EQ, mute, fader, a send and the DCAs,
+wherever the strip has them. With a channel pair unlinked, only the side the snippet carries
+moved (a send's level). A preference turned OFF was not tried. No snippet carries a link line,
+so a recall lands under whatever links the desk has.
+[What stops a build](show-plan.md#what-stops-a-build) has the rows `show-setup` refuses for it.
+
+**A channel's delay.** The desk recalls `/ch/NN/delay` with the Preamp HA category (firmware
+4.06). `x32scene` puts it under Config, so a snippet filtered to Config alone has delay lines
+that a slot saved through the same filter does not recall. Every other line tried came back
+with the category `x32scene` gives it: all thirteen per-strip categories, on one channel,
+aux-in, FX return, bus and matrix each.
+
+**A scene slot's own safes.** A `/save` over a scene slot keeps the safes the slot had; one
+into an empty slot sets none, though the desk itself kept a channel safe (firmware 4.06). So
+`show-push` reads the slot's line after the save and stops when one is set. `/delete scene N`
+clears them.
 
 ## The load test — the only ground truth
 

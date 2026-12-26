@@ -9,6 +9,7 @@ import shutil
 import tempfile
 import unittest
 
+from tests.night_bands import write_plan
 from x32scene.cli import main
 from x32scene.model import Scene
 
@@ -80,7 +81,7 @@ class OverwriteGuardTest(unittest.TestCase):
         sub = next(a for a in _build_parser(None)._actions if hasattr(a, "_name_parser_map"))
         for name, sp in sub.choices.items():
             opts = {o for a in sp._actions for o in a.option_strings}
-            if "--out" in opts or (name == "show-build" and "--dir" in opts):
+            if "-o" in opts:
                 with self.subTest(cmd=name):
                     self.assertIn("--force", opts)
 
@@ -97,6 +98,7 @@ class SymlinkLoopTest(unittest.TestCase):
         os.symlink("loop1", os.path.join(self.dir, "loop2"))
         self.out = os.path.join(self.dir, "out.scn")
         self.plan = os.path.join(os.path.dirname(__file__), "..", "config", "example-plan.json")
+        self.night = write_plan(self.dir)
 
     def test_every_writer_refuses_it_cleanly(self):
         cases = {   # a template band-setup cannot read is a plan failure: exit 2
@@ -107,6 +109,8 @@ class SymlinkLoopTest(unittest.TestCase):
             "band-setup template": (["band-setup", self.loop, self.plan, "-o", self.out], 2),
             "show-build -o DIR": (["show-build", "-o", self.loop, "--name", "Gig",
                                    "--scene", SCENE], 1),
+            "show-setup -o DIR": (["show-setup", self.night, "-o", self.loop], 1),
+            "show-setup PLAN": (["show-setup", self.loop, "-o", self.out], 1),
         }
         for case, (argv, code) in cases.items():
             with self.subTest(case=case):
@@ -192,6 +196,28 @@ class InputsTheGuardCannotSeeTest(unittest.TestCase):
         self.assertEqual(rc, 1)
         self.assertIn("would overwrite the input", err.getvalue())
         self.assertEqual(open(slot, "rb").read(), before)
+
+    def test_show_setup_force_cannot_land_on_what_it_reads(self):
+        show = os.path.join(self.dir, "show")
+        os.makedirs(show)
+        for name, taken in (("base.scn", "Night.000.scn"), ("blue.scn", "blue.state.scn"),
+                            ("plan.json", "night.md")):
+            with self.subTest(taken=taken):
+                plan = write_plan(show, accept=["*"])
+                with open(plan, encoding="utf-8") as fh:
+                    text = fh.read().replace(f'"{name}"', f'"{taken}"')
+                with open(plan, "w", encoding="utf-8") as fh:
+                    fh.write(text)
+                os.replace(os.path.join(show, name), os.path.join(show, taken))
+                before = {n: open(os.path.join(show, n), "rb").read() for n in os.listdir(show)}
+                err = io.StringIO()
+                with contextlib.redirect_stderr(err), contextlib.redirect_stdout(io.StringIO()):
+                    rc = main(["show-setup", os.path.join(show, taken) if name == "plan.json"
+                               else plan, "-o", show, "--force"])
+                self.assertEqual(rc, 1)
+                self.assertIn("would overwrite the input", err.getvalue())
+                self.assertEqual({n: open(os.path.join(show, n), "rb").read()
+                                  for n in os.listdir(show)}, before)
 
     def test_band_setup_checks_the_template_shape(self):
         """band-setup writes a gig scene, so its template is checked like any other."""

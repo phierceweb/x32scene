@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import math
 import sys
+from collections.abc import Callable
 
 from pw_foundation.utils.env import resolve_str
 
@@ -28,17 +29,21 @@ def _timeout(s: str) -> float:
     return _seconds(s, "timeout", 3600)
 
 
-def _timeout_default(default: float = 0.5) -> float:
-    """``X32SCENE_TIMEOUT`` through the flag's own check: argparse's type= validates what is
-    typed, never a default."""
-    raw = resolve_str(None, "X32SCENE_TIMEOUT", default=None)
+def _from_env(name: str, check: Callable[[str], float], default: float) -> float:
+    """``name`` through its flag's own check: argparse's type= validates what is typed, never a
+    default."""
+    raw = resolve_str(None, name, default=None)
     if raw is None:
         return default
     try:
-        return _timeout(raw.strip())
+        return check(raw.strip())
     except argparse.ArgumentTypeError as e:
-        print(f"x32scene: warning: X32SCENE_TIMEOUT: {e}; using {default}", file=sys.stderr)
+        print(f"x32scene: warning: {name}: {e}; using {default:g}", file=sys.stderr)
         return default
+
+
+def _timeout_default() -> float:
+    return _from_env("X32SCENE_TIMEOUT", _timeout, 0.5)
 
 
 def _meter_seconds(s: str) -> float:
@@ -69,16 +74,16 @@ def _keep_bus(s: str) -> int:
     return v
 
 
-def _add_live(sub) -> None:
-    # resolved once: both live subparsers share it, and a malformed value warns once
-    timeout_default = _timeout_default()
-    timeout_help = "seconds to wait for each path's reply (or set X32SCENE_TIMEOUT)"
+TIMEOUT_HELP = "seconds to wait for each path's reply (or set X32SCENE_TIMEOUT)"
+
+
+def _add_live(sub, timeout_default: float) -> None:
     s = sub.add_parser("load", help="load a scene or snippet onto the running desk, reading "
                                     "it back and writing again until the desk holds it")
     s.add_argument("file", help="the .scn or .snp to load")
     s.add_argument("--ip", default=resolve_str(None, "X32SCENE_IP", default=None),
                    help="console IP (or set X32SCENE_IP)")
-    s.add_argument("--timeout", type=_timeout, default=timeout_default, help=timeout_help)
+    s.add_argument("--timeout", type=_timeout, default=timeout_default, help=TIMEOUT_HELP)
     s.add_argument("--passes", type=_passes, default=3,
                    help="write-and-read-back rounds before giving up, 1-10 (default 3)")
     s.add_argument("--keep-bus", type=_keep_bus, action="append", metavar="BUS",
@@ -98,12 +103,12 @@ def _add_live(sub) -> None:
     s.add_argument("--force", action="store_true", help="overwrite OUT if it already exists")
     s.add_argument("--ip", default=resolve_str(None, "X32SCENE_IP", default=None),
                    help="console IP (or set X32SCENE_IP)")
-    s.add_argument("--timeout", type=_timeout, default=timeout_default, help=timeout_help)
+    s.add_argument("--timeout", type=_timeout, default=timeout_default, help=TIMEOUT_HELP)
     s = sub.add_parser("desk", help="read the running desk: identity, state, preferences and "
                                     "what its memory holds (read-only)")
     s.add_argument("--ip", default=resolve_str(None, "X32SCENE_IP", default=None),
                    help="console IP (or set X32SCENE_IP)")
-    s.add_argument("--timeout", type=_timeout, default=timeout_default, help=timeout_help)
+    s.add_argument("--timeout", type=_timeout, default=timeout_default, help=TIMEOUT_HELP)
     s.add_argument("--no-library", action="store_true", help="skip the 700 slot queries")
     s.add_argument("--json", action="store_true")
     s = sub.add_parser("meters", help="what the desk is hearing: each slot's peak over a "
@@ -138,4 +143,4 @@ def _add_live(sub) -> None:
                    help="the changes and the unanswered paths; warnings stay on stderr")
     s.add_argument("--ip", default=resolve_str(None, "X32SCENE_IP", default=None),
                    help="console IP (or set X32SCENE_IP)")
-    s.add_argument("--timeout", type=_timeout, default=timeout_default, help=timeout_help)
+    s.add_argument("--timeout", type=_timeout, default=timeout_default, help=TIMEOUT_HELP)

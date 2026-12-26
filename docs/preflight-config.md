@@ -5,9 +5,9 @@ rig as it is supposed to be. It describes one console's intended state — chann
 sources, the monitor skeleton, routing, stereo links, send taps, group membership — and
 `preflight` reports every way the scene departs from it.
 
-Do not confuse it with the two other JSON documents this tool reads. This one and the
+Do not confuse it with the other JSON documents this tool reads. This one and the
 [stage sidecar](stage-sidecar.md) *check* a scene; a [band-setup plan](band-plan.md)
-*writes* one. The sidecar records what is true off the desk — jacks, transmitters, wearers —
+*writes* one, and a [show plan](show-plan.md) a show from several. The sidecar records what is true off the desk — jacks, transmitters, wearers —
 and is a separate file passed with `--stage`.
 
 `ports --config` and `report --config` read the same file, for `monitor.physical_outputs`

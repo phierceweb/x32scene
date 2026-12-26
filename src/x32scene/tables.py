@@ -9,6 +9,26 @@ from .tables_routing import ROUTING_BLOCKS, routing_block_names, routing_vocab  
 
 # characters of a snippet name X32-Edit lists (firmware 4.06); the file carries any length
 SNIPPET_NAME_SHOWN = 16
+# the longest name a show file written by the desk holds, of a show, a row or a slot
+SHOW_NAME_MAX = 16
+
+# the show line's scene safes, field by field after its name: what each bit, from the lowest,
+# keeps a scene recall from moving
+SHOW_SAFES = (
+    [f"channel {what}" for what in ("preamp", "config", "EQ", "gate & comp", "insert", "groups",
+                                    "fader & pan", "mute")],
+    [f"sends into bus {n}" for n in range(1, 17)],
+    [f"bus {what}" for what in ("sends", "config", "EQ", "comp", "insert", "groups",
+                                "fader & pan", "mute")],
+    ["configuration", "solo", "routing", "out patch", "user in", "user out", "surface state"],
+    [f"ch {n:02d}" for n in range(1, 17)],
+    [f"ch {n:02d}" for n in range(17, 33)],
+    [f"{family} {n:02d}" for family in ("auxin", "fxrtn") for n in range(1, 9)],
+    [f"bus {n:02d}" for n in range(1, 17)],
+    [f"mtx {n:02d}" for n in range(1, 7)] + ["main LR", "main M/C"]
+    + [f"dca {n}" for n in range(1, 9)],
+    [f"FX {n}" for n in range(1, 9)],
+)
 
 # Strips that can send to a mix bus, in console order — a monitor mix is not only channels.
 SEND_STRIPS = (

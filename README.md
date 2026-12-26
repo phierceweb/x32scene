@@ -57,7 +57,10 @@ file is loaded on the console by you.
 The live layer: `pull` captures the running desk as a scene file so every command works
 on the live console, `desk` reports its identity, status and memory slots, `meters`
 reports levels, `watch` logs every change made on the desk as it happens, and `load` puts
-a scene or snippet onto the desk and reads it back until the desk holds it.
+a scene or snippet onto the desk and reads it back until the desk holds it. For several
+bands on one desk, `show-push` puts the night into the desk's own scene, snippet and cue
+slots and fires every row to prove it, `show-save` saves a band's slots after its soundcheck,
+and `show-go` changes over to a band and says what landed.
 
 Most read commands have a `--json` form, the vocabularies the console accepts are listed by
 commands, and the reference docs state which facts were observed on hardware and which
@@ -72,7 +75,7 @@ were read from a manual, so the tool can be driven by an AI agent as well as by 
 | `.chn` | one channel strip, per section | yes | `extract-preset` / `apply-preset` |
 | `.efx` | one effect slot | yes | `extract-fx` / `apply-fx` |
 | `.rou` | the input routing banks | yes | `extract-routing` / `apply-routing` |
-| `.shw` | a show: cues that recall scenes and snippets | yes | `show-build` |
+| `.shw` | a show: cues that recall scenes and snippets | yes | `show-setup`, `show-build` |
 
 [docs/capabilities.md](https://github.com/phierceweb/x32scene/blob/main/docs/capabilities.md)
 lists every command by the job it does.
@@ -110,8 +113,12 @@ in the console-behaviour doc.
 
 **Plans and shows.** `band-setup` applies one JSON plan (names, head amps, processing,
 monitor mixes, effects, routing, outputs) to a template, validates every value first, and
-refuses to write if the result strays outside the paths the plan named. `show-build`
-writes a show index with cues and its companion files in the shape X32-Edit imports.
+refuses to write if the result strays outside the paths the plan named. `show-setup` takes a
+plan for several bands on one desk, where changing over by snippets leaves behind whatever the
+next band's snippets do not write. It cuts each band's snippets from that band's own scene,
+lists strip by strip what each band would leave in the others, and writes the show once
+nothing is left that the plan has not accepted. `show-build` writes a show index with cues and
+its companion files in the shape X32-Edit imports.
 
 **Checks.** `preflight` compares a scene against a documented rig — outputs, monitor
 skeleton, routing, stereo links, send taps, groups — and a stage sidecar recording which
@@ -132,8 +139,10 @@ and its load-test loop before trusting a generated file at a gig.
 
 ## Scope
 
-- Files, a read-only view of the desk, and one write: `load`, which writes a file's lines
-  and reads them back until the desk holds them. Nothing else touches the console.
+- Files, a view of the running desk, and four commands that write to it: `load` puts a
+  file's lines on the desk, `show-push` puts a night into its show memory, `show-save` saves
+  a band's slots, and `show-go` fires a band's rows. Each reads the desk back and names what
+  did not take. No other command writes to the console.
 - Round-trip and diff prove that only the intended values in a file changed; the console is
   the only proof it is semantically correct.
 - Snippets and presets loaded from a USB stick go through the desk's own recall and
@@ -146,7 +155,7 @@ and its load-test loop before trusting a generated file at a gig.
 | Tool | What it is | How x32scene relates |
 |---|---|---|
 | X32-Edit, Mixing Station | Editors for the live console | They change the desk one control at a time. x32scene works on the files those editors save and load, and shows what changed between two of them |
-| Patrick-Gilles Maillot's X32 utilities and protocol document | The reference for the console's OSC dialect, and command-line tools that copy, save and drive it | x32scene's OSC layer implements the read side of that dialect; its enumerations were checked against a console and the document's corrections are noted where the desk disagreed |
+| Patrick-Gilles Maillot's X32 utilities and protocol document | The reference for the console's OSC dialect, and command-line tools that copy, save and drive it | x32scene's OSC layer implements the part of that dialect its commands use; its enumerations were checked against a console and the document's corrections are noted where the desk disagreed |
 | OSC libraries (python-osc and the like) | Generic OSC transport | x32scene carries its own small X32 dialect encoder, because the console's node queries and meter blobs are not plain OSC |
 | A scene library in git | Version control of `.scn` files | x32scene adds a diff in the console's terms and edits that keep every other byte in place |
 
@@ -180,16 +189,21 @@ x32scene snippet a.scn b.scn -o delta.snp | a.scn -o mix.snp --bus 9 | a.scn -o 
 x32scene snippet a.scn -o guest.snp --filter "Send 9-12" --strips ch,auxin,fxrtn   # what a desk slot with that filter recalls
 x32scene band-setup template.scn plan.json -o out.scn [--snippet out.snp]
 x32scene show-build -o DIR --name Night --scene a.scn --snippet x.snp --cue "1 Opener scene=0"
+x32scene show-setup plan.json -o DIR                       # several bands on one desk, checked for what each leaves in the others
 x32scene preflight scene.scn --config rig.json [--stage stage.json] | --regenerate rig.json
 x32scene pull reference.scn -o live.scn | live-diff scene.scn | desk | meters   # --ip or X32SCENE_IP
 x32scene watch reference.scn [--seconds N] [--snippet rehearsal.snp]         # a timestamped change log
 x32scene load scene.scn | delta.snp [--passes N]                             # onto the desk, read back until it holds
+x32scene show-push plan.json                                                 # a night into the desk's show memory, every row fired to prove it
+x32scene show-save plan.json opener                                          # a band's slots saved from the desk after its soundcheck
+x32scene show-go plan.json headliner                                         # a band's rows fired, and whether each landed
 ```
 
-The block above is a summary; all 64 commands, every flag and every environment variable
+The block above is a summary; all 68 commands, every flag and every environment variable
 are in [docs/cli.md](https://github.com/phierceweb/x32scene/blob/main/docs/cli.md). Example
 inputs: [`config/example-preflight.json`](https://github.com/phierceweb/x32scene/blob/main/config/example-preflight.json),
 [`config/example-plan.json`](https://github.com/phierceweb/x32scene/blob/main/config/example-plan.json),
+[`config/example-show.json`](https://github.com/phierceweb/x32scene/blob/main/config/example-show.json),
 [`config/example-stage.json`](https://github.com/phierceweb/x32scene/blob/main/config/example-stage.json).
 
 ## Use it from Python
@@ -243,6 +257,7 @@ index, maintained beside the docs.
 - [console-behavior.md](https://github.com/phierceweb/x32scene/blob/main/docs/console-behavior.md) — what the desk does when it loads a file, and how a file reaches the desk
 - [routing.md](https://github.com/phierceweb/x32scene/blob/main/docs/routing.md) — the two-layer routing model, resolving a channel to its jack, the record map
 - [band-plan.md](https://github.com/phierceweb/x32scene/blob/main/docs/band-plan.md) — the JSON plan `band-setup` applies: every section, the stage order, and what a plan may not do
+- [show-plan.md](https://github.com/phierceweb/x32scene/blob/main/docs/show-plan.md) — the JSON plan `show-setup` builds a night of several bands from, how to read its report, and running the night on the desk
 - [preflight-config.md](https://github.com/phierceweb/x32scene/blob/main/docs/preflight-config.md) — the JSON expected-config `preflight` checks against: every section and what each catches
 - [stage-sidecar.md](https://github.com/phierceweb/x32scene/blob/main/docs/stage-sidecar.md) — recording which jack and which person each output feeds, and what `preflight` checks against it
 

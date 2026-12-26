@@ -38,14 +38,15 @@ def cmd_iem_matrix(m: Matrix) -> None:
 
 
 # ---- markdown report --------------------------------------------------------------
-def _table(headers: list[str], rows: list[list[str]]) -> None:
+def table_lines(headers: list[str], rows: list[list[str]]) -> list[str]:
     def cell(v: str) -> str:
         return v.replace("|", "\\|")
-    print("| " + " | ".join(headers) + " |")
-    print("|" + "---|" * len(headers))
-    for row in rows:
-        print("| " + " | ".join(cell(v) for v in row) + " |")
-    print()
+    return ["| " + " | ".join(headers) + " |", "|" + "---|" * len(headers),
+            *("| " + " | ".join(cell(v) for v in row) + " |" for row in rows)]
+
+
+def _table(headers: list[str], rows: list[list[str]]) -> None:
+    print("\n".join([*table_lines(headers, rows), ""]))
 
 
 def _on(line) -> str:

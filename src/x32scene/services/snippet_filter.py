@@ -5,13 +5,15 @@ from __future__ import annotations
 
 import re
 from collections.abc import Iterable
+from itertools import groupby
 
 from ..model import HEADER_RE, Line, Scene
 from .routing import channel_headamp_index
 from .snippets import (_MAIN_MASK, _MASK_LABELS, _STRIP_MASK, EVENTTYP_BITS, Snippet,
                        SnippetHeader, snippet_lines)
 
-__all__ = ["STRIP_CATEGORIES", "filtered_snippet", "header_from_names"]
+__all__ = ["STRIP_CATEGORIES", "filtered_snippet", "header_from_names", "needs_strips",
+           "number_runs", "spelled"]
 
 STRIP_CATEGORIES = 0x1FFF   # Preamp HA through Send Matrix: the categories a strip mask gates
 _GROUP = "strip"
@@ -71,6 +73,39 @@ def header_from_names(name: str, filters: Iterable[str],
             mask, bits = _strip_bits(part)
             setattr(header, mask, getattr(header, mask) | bits)
     return header
+
+
+def number_runs(numbers: Iterable[int]) -> list[tuple[int, int]]:
+    """Ascending ``numbers`` as (first, last) runs of neighbours."""
+    runs = [[n for _, n in run] for _, run in
+            groupby(enumerate(numbers), key=lambda pair: pair[1] - pair[0])]
+    return [(run[0], run[-1]) for run in runs]
+
+
+def spelled(header: SnippetHeader) -> tuple[list[str], list[str]]:
+    """(filters, strips) that spell ``header`` for :func:`header_from_names`, as a person types
+    them: ``strip`` for the thirteen per-strip categories, ``ch1-14`` for neighbours, a bare
+    family for all of it."""
+    filters = header.describe()["filters"]
+    if header.eventtyp & STRIP_CATEGORIES == STRIP_CATEGORIES:
+        filters = [_GROUP, *filters[STRIP_CATEGORIES.bit_count():]]
+    strips: list[str] = []
+    for mask, ranges in _MASK_LABELS.items():
+        for fam, lo, hi in ranges:
+            named = [n - lo + 1 for n in range(lo, hi + 1) if getattr(header, mask) >> (n - 1) & 1]
+            if len(named) == hi - lo + 1:
+                strips.append(fam)
+            else:
+                strips += [f"{fam}{a}" if a == b else f"{fam}{a}-{b}" for a, b in number_runs(named)]
+    return filters, strips
+
+
+def needs_strips(header: SnippetHeader) -> str | None:
+    """The first per-strip category of a filter that names no strip, so recalls none of it;
+    None for a filter that is whole."""
+    if not header.eventtyp & STRIP_CATEGORIES or header.channels or header.auxbuses or header.maingrps:
+        return None
+    return header.describe()["filters"][0]
 
 
 def _masked_headamps(scene: Scene, header: SnippetHeader) -> set[str]:

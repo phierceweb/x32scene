@@ -27,7 +27,7 @@ signatures; they are the reference, and they do not go stale.
 | Model | `from x32scene import Scene, Line` | parse, address, edit and dump a file |
 | Tables | `x32scene.tables`, `x32scene.tables_fx`, `x32scene.tables_steps`, `x32scene.tables_routing` | the console's enumerations and token formats; the tokens each `/config/routing` block accepts (`routing_vocab(key, block)`, re-exported by `tables`); the steps the desk keeps a channel's gate, compressor, EQ and low-cut values on (`nearest_step(path, args, i)`) |
 | Services | `x32scene.services.<name>` | one concern each: transforms, routing, presets, fx, iem, diff, snippets, preflight, osc … |
-| Orchestrators | `x32scene.orchestrators.band_swap` | multi-step workflows: plan → apply → verify → save |
+| Orchestrators | `x32scene.orchestrators.<name>` | multi-step workflows: `band_swap` (plan → apply → verify → save), and a night of several bands on one desk in `show_night`, `show_desk` and `show_band` |
 
 Import from the layer you need. `x32scene.cli` and the `_views*` modules are the CLI's own
 presentation and exception boundary — do not import them; they print and raise for a
@@ -114,16 +114,21 @@ One concern per module. The ones a script reaches for first:
 | `preset_header` | a `.chn` header's flag model and what it selects: `preset_header(name, present, active)` builds a header line, `header_sections(text)` what one declares, `header_scopes(text)` the scopes the flags mark present (None when headerless or the header has no flag mask), `preset_selects(text, scopes) -> Callable[[str], bool]` the predicate an apply writes a bare preset path by (`selects("/eq/1")`), `unflagged_scopes(text, scopes)` what an apply skips, `body_lines(text)` every line but the header |
 | `preset_library` | a folder of `.chn` against a scene: `check_library(sc, dir) -> list[PresetCheck]`; `extract_library(sc) -> (presets, unnamed, shared)` for one preset per named channel, skipping every channel on a shared file name |
 | `fx` | effect types, sources and parameters by name |
-| `snippets` | build a `.snp` from a delta, with the header masks derived from the body; `read_header(text).covers(path)` says whether the desk's recall of a snippet applies a path (None for one no snippet carries) |
+| `snippets` | build a `.snp` from a delta, with the header masks derived from the body; `read_header(text).covers(path)` says whether the desk's recall of a snippet applies a path (None for one no snippet carries); `snippet_lines(line)` is the one or more lines a snippet holds a scene line as, and `field_of(path)` the scene line and field one of those came from |
 | `snippet_filter` | `header_from_names(name, filters, strips)` spells a snippet header from category and strip names, the inverse of `SnippetHeader.describe()`; `filtered_snippet(scene, header)` is every line of a scene that filter covers, head amps by the channel mask |
+| `recall` | what recalling a snippet slot does: `apply_snippet(state, snippet) -> list[str]` puts its lines into a scene, or none of them with a ValueError, and returns the paths whose value moved; `differs(want, desk) -> list[Change]` is what of one scene another does not hold, a value on the desk's nearest step counted as held. Paths are in the form a snippet writes them, one per field of a strip's mix line |
+| `changeover` | bands sharing a desk: `cut(base, source, number=, band=, header=) -> Row` cuts one row of the cue list from a band's own scene, `reference(base, rows)` is the desk once they are fired, `leaves(base, rows, into, accept=()) -> Leaves` the lines one band leaves in another, `split_pairs(links, source, row)` the stereo pairs a row writes one side of or unequal, `not_carried(source, state)` where a band's scene differs from what its rows reach, and `carrier(source, paths, protect, links) -> Carrier` the filter of a row that would carry given lines |
+| `strays` | `strays(want, desk, rows, bands, protect, told=()) -> Strays`: where a pulled desk differs from what a band's rows make, sorted into lines one of those rows writes, lines another band left, the engineer's own, and lines moved on the desk |
+| `strip_moves` | `strip_moves(scene, changes) -> list[StripMoves]`: changed lines told strip by strip as faders, mutes and mixes by name, a linked bus pair as one mix |
 | `diff` | `diff(a, b) -> list[Change]` — one per path whose tokens differ as spelled, or that only one side has; spacing is not compared |
 | `show`, `show_check` | `read_show(text) -> Show`, `build_show(...)` for a `.shw` and its companions; `check_show(show, stem, read) -> list[Finding]` fails a file with no `show` line (`Show.has_show_line`), checks the cues and each `companion(stem, entry)` file, with `read(name)` raising FileNotFoundError for an absent one |
 | `audit` | a scene library: `load_library(dir) -> (scenes, errors)`, `check_invariants(lib)`, and each change down the chronology in `routing_drift(lib)` and `record_patch_drift(lib)` |
 | `preflight`, `stage` | check a scene against a config and a sidecar |
 | `preflight_regen` | the config a scene satisfies: `regenerate(sc, source, generated, console=None) -> dict`, with `monitor.physical_outputs` and `require_reachable` only when `console` names a model; `dumps(doc)` is the stable file text |
 | `console_models` | `console_model(name)` for the `/xinfo` model string (`X32RACK` or `"X32 Rack"`, any case) and `main_jacks(name)` for how many `/outputs/main` have a rear jack (0 on X32 Core and M32C); ValueError for an unknown model |
-| `osc`, `osc_pull`, `desk`, `meters` | the read-only live layer: the wire and the `watch` socket; the `/node` pull (`pull_lines`, `pull_scene_like`); what the desk holds; meters |
+| `osc`, `osc_pull`, `desk`, `meters` | the part of the live layer that reads: the wire and the `watch` socket; the `/node` pull (`pull_lines`, `pull_scene_like`, and `pull_whole_scene`, which raises OscError when a path stays unanswered); what the desk holds; meters |
 | `load`, `load_keep` | `load_scene(target, ip, port=, timeout=, passes=3, sleep=, keep=None) -> LoadResult`: writes each line the desk does not hold with a `/` root write, reads every line of the file back, and writes again what still differs, `passes` times at most; the result's `passes` are the paths written per pass, `stuck` the `Change`s (the file's line, the desk's) left after the last pass, `rounded` the `Change`s of lines held with a value on the desk's nearest step (`tables_steps`), `unanswered` the paths never read back, `written` the count, `error` the message when the desk stopped answering or a send failed after writes went out, `interrupted` when Ctrl-C did, and `ok` when the desk holds the file. `keep=Keep(buses=[13], globs=['/ch/29/*'])` leaves those paths as the desk holds them (`Keep.resolve` names them, widened to each line the desk copies a write onto): never written, read back with the rest, the result's `kept` as `(what, paths)` and `moved` the `Change`s (the desk's line before, after) for kept paths that changed during the load, by a copy of a write or by hand; those and kept paths the first read or the last missed, which join `unanswered`, clear `ok`. Raises `Unloadable`, a ValueError, before the desk is contacted, for a file `refuse_unloadable(target)` refuses (the CLI's list: not a scene or snippet, a line that is not a scene or snippet parameter, a group the header marks safe, a snippet line outside its masks, no parameter lines, no final newline) or a bus outside 1–16 or a pattern no line matches (`Keep.check`); before any write for what `Keep.resolve` refuses (a `--keep-bus` mix with no line in the file, a link change on a pair a kept line belongs to, a `/config/linkcfg` preference the load would change that gates a kept line on a linked pair); and OscError, before any write, when the desk does not answer the first read or, with `keep`, a line of `Keep.REQUIRED` (the five link lines and `/config/linkcfg`). `plan_load(target, ip, port=, timeout=, keep=None) -> LoadPlan` is the read and the choice of lines before the first write, which `load_scene` calls too: `writes` the `Change`s of the first pass (the desk's line, None when it did not answer, and the file's), `head_amps` those on `/headamp`, `unmutes` the strips whose `mix/on` is OFF on the desk and ON in the file, `unanswered`, `kept`, and `live` the desk's lines; it writes nothing and raises as `load_scene` does |
+| `desk_show` | the show in the desk's own memory: `DeskShow(ip, port=, timeout=, settle=2.0, answer=3.0)`, with a slot named as a `.shw` names it (`"scene/000"`, `"cue/003"`). `read(slots)` gives each slot's fields and `pull(like)` the desk's state; `save_scene(slot, scene)` saves the desk's state under that scene's name, not the scene, and `save_snippet(slot, header)` what the header's filter picks of the desk's state; `name_show(name)` and `write_rows({place: Cue})` write the show's name and rows. Each is read back, and tried again when it does not read as written; `fire(row)` recalls a row of the cue list, counted from 1, and waits `settle` seconds. A slot gives back its name and its filter, never its content. A read or a write raises OscError when the desk does not answer, and its subclass NotHeld when it does and a write did not take |
 | `watch` | changes on the running desk as they happen: `subscribe(transport)` before pulling `start` returns a `Subscription` to pass as `pull_scene_like(..., between=)`, which renews `/xremote` and keeps what the desk pushes meanwhile; `Watch(reference, start).run(transport, backlog=sub.backlog, pulled=asked)` yields each `Changed`, dated by the push that reported it, where `asked` is the dict `pull_scene_like(..., asked=)` filled with when it first asked for each path, so a push the start already holds dates nothing; `flush(transport)` reads back what an interrupted run left waiting; `summary()` is the net change of the paths that answered and the paths left `unanswered`; transport and clock are injectable |
 
 Three conventions run through all of them:
@@ -139,8 +144,7 @@ Three conventions run through all of them:
 
 ## Orchestrators
 
-`band_swap` is the only one. It applies a [plan](band-plan.md) and refuses to write
-anything outside it:
+`band_swap` applies a [band plan](band-plan.md) and refuses to write anything outside it:
 
 ```python
 from x32scene.orchestrators.band_swap import load_plan, run
@@ -157,13 +161,39 @@ after, its user-out slot, and `also_feeds`, every other destination that slot fe
 (`routing_userpatch.record_row`). `build` does the same without saving and returns the edited
 scene with the report; to inspect each step, call `apply_plan` and `verify` yourself.
 
+`show_night` works out a night of several bands from a [show plan](show-plan.md), and writes
+nothing itself:
+
+```python
+from x32scene.orchestrators.band_swap import load_plan
+from x32scene.orchestrators.show_night import build_night
+
+night = build_night(load_plan("show.json"))
+night.blocking                             # what stops a build, a clause each
+night.left["opener", "headliner"].lines    # what the first leaves in the second: {path: its Row}
+night.bands["headliner"].reference         # the desk once that band's rows are fired
+night.files()                              # {file name: text}: the show and each band's state
+```
+
+`show_desk.Push(night, desk, tell)` puts that night onto a `DeskShow`: `look()` reads what the
+desk holds where the show goes, and `run(look)` writes the show, fires every row and puts the mix
+back. `show_band.Save(night, key, desk, tell)` saves one band's slots with `read()` and then
+`run()`, and `show_band.Go(night, key, desk, reset=)` fires its rows with `read()`, `fire()` and
+`check()`. None of the three refuses what its command refuses: they write over, and fire,
+whatever is there. A push and a save give each step to `tell` as it is done. When the desk stops
+answering, OscError passes through, and `Push.found`, when set, is the file that puts the mix
+back.
+
 ## What the library does not do
 
 - **It does not refuse to overwrite.** `Scene.save(path)` writes where you point it. The
   input/output guards are the CLI's (`_cli_files.refuse_overwrite`), so a script that edits
   a real scene library must not point `save` at its source.
-- **Only `load_scene` writes to the desk.** The rest of the OSC layer reads, and `load_scene`
-  believes nothing it has not read back.
+- **Two services write to the desk.** `load.load_scene` writes a file's lines, and
+  `desk_show.DeskShow` saves slots, writes the show's name and cue list and fires a row. The
+  commands on them are `load`, `show-push` (both services), `show-save` and `show-go`. The rest
+  of the OSC layer reads. Neither believes a write it has not read back; the content of a slot
+  cannot be, so a push proves each by firing it.
 - **It does not validate a file on load.** `services.validate` computes the shape findings
   (`findings`, `kind_of`), but only the CLI's checked readers call it and print them — a
   script gets them by asking. `preflight` and `audit` are the semantic checks, and they are

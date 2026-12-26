@@ -28,9 +28,11 @@ from ._cli_outputs import refuse_unwritable_outputs
 from ._cli_pull import run_pull
 from ._cli_snippet import run_snippet
 from ._cli_live import run_watch
+from ._cli_night import run_show_setup
 from ._cli_strips import STRIP_COMMANDS, run_strips
 from ._cli_preflight import run_preflight
 from ._cli_show import run_show
+from ._cli_show_desk import run_show_go, run_show_push, run_show_save
 from ._cli_presets import run_presets_diff
 from ._parsers import DESCRIPTION, _build_parser
 from .services import desk as _desk
@@ -62,7 +64,8 @@ def _run(argv: list[str] | None = None) -> int:
     start_run(args.kind)
     if args.cmd == "audit" and not args.dir:
         raise InvalidInputError("no scene directory: pass DIR or set X32SCENE_CORPUS")
-    if args.cmd in ("pull", "live-diff", "desk", "meters", "watch", "load") and not args.ip:
+    if args.cmd in ("pull", "live-diff", "desk", "meters", "watch", "load",
+                    "show-push", "show-save", "show-go") and not args.ip:
         raise InvalidInputError("no console IP: pass --ip or set X32SCENE_IP")
     refuse_unwritable_outputs(args)
     if args.cmd in EDIT_COMMANDS:
@@ -173,6 +176,14 @@ def _run(argv: list[str] | None = None) -> int:
         return 0
     if args.cmd == "show":
         return run_show(args)
+    if args.cmd == "show-setup":
+        return run_show_setup(args)
+    if args.cmd == "show-push":
+        return run_show_push(args)
+    if args.cmd == "show-save":
+        return run_show_save(args)
+    if args.cmd == "show-go":
+        return run_show_go(args)
     view, doc = _SCENE_VIEWS[args.cmd]
     sc = load_checked(args.scene)
     if args.json:

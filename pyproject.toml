@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "x32scene"
-version = "0.19.0"
-description = "Read, diff, edit and verify Behringer X32 / M32 console files (scenes, snippets, presets, shows) and read or load the live desk over OSC"
+version = "0.20.0"
+description = "Read, diff, edit and verify Behringer X32 / M32 console files (scenes, snippets, presets, shows), build a night of several bands, and read, load or run a show on the live desk over OSC"
 readme = "README.md"
 requires-python = ">=3.12"
 license = "Apache-2.0"

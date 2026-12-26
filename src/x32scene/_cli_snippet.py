@@ -83,10 +83,8 @@ def warn_name(name: str) -> None:
 def _typed_filter(args, name: str) -> _snippets.SnippetHeader:
     """The header --filter and --strips spell."""
     header = _filter.header_from_names(name, args.filter, args.strips)
-    gated = header.eventtyp & _filter.STRIP_CATEGORIES
-    if gated and not (header.channels or header.auxbuses or header.maingrps):
-        first = header.describe()["filters"][0]
-        raise InvalidInputError(f"{first} is recalled per strip: name the strips with "
+    if (category := _filter.needs_strips(header)) is not None:
+        raise InvalidInputError(f"{category} is recalled per strip: name the strips with "
                                 "--strips, such as --strips ch1-8,bus9-10")
     return header
 

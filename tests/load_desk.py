@@ -63,25 +63,33 @@ class Desk(threading.Thread):
                 data, client = self.sock.recvfrom(65536)
             except (TimeoutError, OSError):
                 continue
-            addr, args = O.decode_message(data)
-            if addr == "/node":
-                path = "/" + args[0]
-                if self.muted.get(path):
-                    self.muted[path] -= 1
-                elif path in self.lines:
-                    self.sock.sendto(O.encode_message("node", [self.lines[path] + "\n"]), client)
-            elif addr == "/":
-                raw = str(args[0])
-                path = raw.split(" ", 1)[0]
-                self.writes.append(raw)
-                if path in self.lacks:
-                    continue
-                if self.drop.get(path):
-                    self.drop[path] -= 1
-                    continue
-                self.lines[path] = self.snap.get(path, raw)
-                self.lines.update(self.effects.get(path, {}))
-                self.muted.setdefault(path, self.mute_after_write)   # the first write arms it
+            self.handle(*O.decode_message(data), client)
+
+    def reply(self, client, addr: str, args: list) -> None:
+        self.sock.sendto(O.encode_message(addr, args), client)
+
+    def store(self, path: str, raw: str) -> None:
+        self.lines[path] = raw
+
+    def handle(self, addr: str, args: list, client) -> None:
+        if addr == "/node":
+            path = "/" + args[0]
+            if self.muted.get(path):
+                self.muted[path] -= 1
+            elif path in self.lines:
+                self.reply(client, "node", [self.lines[path] + "\n"])
+        elif addr == "/":
+            raw = str(args[0])
+            path = raw.split(" ", 1)[0]
+            self.writes.append(raw)
+            if path in self.lacks:
+                return
+            if self.drop.get(path):
+                self.drop[path] -= 1
+                return
+            self.store(path, self.snap.get(path, raw))
+            self.lines.update(self.effects.get(path, {}))
+            self.muted.setdefault(path, self.mute_after_write)   # the first write arms it
 
     def __enter__(self):
         self.start()

@@ -10,7 +10,8 @@ from . import __version__
 from .services.scopes import SCOPES
 from .services.validate import KINDS
 from ._parsers_edit import _add_edits, _choice
-from ._parsers_live import _add_live
+from ._parsers_live import _add_live, _timeout_default
+from ._parsers_night import _add_night
 from ._parsers_routing import _add_fx_routing
 from .model import slot_number
 from .tables import OUTPUT_BANKS
@@ -57,10 +58,11 @@ class _Subcommands(argparse._SubParsersAction):
         return super().add_parser(name, **kwargs)
 
 
-DESCRIPTION = ("Read, diff and edit Behringer X32 / M32 scene, snippet and preset files, and "
-               "read a live console over OSC, or load a file onto it. An edit writes a new "
-               "file, never its input. Run `x32scene <command> --help` for one command; "
-               "docs/cli.md in the repository is the full reference.")
+DESCRIPTION = ("Read, diff and edit Behringer X32 / M32 scene, snippet and preset files, build a "
+               "night of several bands from them, and read a live console over OSC, load a file "
+               "onto it or run that night on it. An edit writes a new file, never its input. "
+               "Run `x32scene <command> --help` for one command; docs/cli.md in the repository "
+               "is the full reference.")
 
 
 def _build_parser(description: str | None) -> argparse.ArgumentParser:
@@ -77,6 +79,7 @@ def _build_parser(description: str | None) -> argparse.ArgumentParser:
     stage_default = resolve_str(None, "X32SCENE_STAGE", default=None)
     stage_help = "stage sidecar JSON, or set X32SCENE_STAGE (start from config/example-stage.json)"
     console_default = resolve_str(None, "X32SCENE_CONSOLE", default=None)
+    timeout_default = _timeout_default()
     console_help = ("console model, e.g. X32RACK or \"X32 Rack\", for its main output jack "
                     "count (or set X32SCENE_CONSOLE)")
     for name in ("info", "buses", "explain"):
@@ -196,6 +199,7 @@ def _build_parser(description: str | None) -> argparse.ArgumentParser:
                    help="snippet slot in order given (repeatable)")
     s.add_argument("--cue", action="append", default=[], metavar='"1 Opener scene=0 snippet=1"',
                    help="a cue: number, name words, scene=N, snippet=N, skip (repeatable)")
+    _add_night(sub, timeout_default)
     s = sub.add_parser("port-iem",
                        help="copy SRC's main and aux output patch onto DST")
     s.add_argument("src")
@@ -229,5 +233,5 @@ def _build_parser(description: str | None) -> argparse.ArgumentParser:
     s.add_argument("--snippet", metavar="OUT.snp",
                    help="also write the plan's delta against the template as a snippet")
     _add_edits(sub, _out, _strip_arg)
-    _add_live(sub)
+    _add_live(sub, timeout_default)
     return p

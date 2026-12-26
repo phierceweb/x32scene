@@ -3,6 +3,34 @@
 All notable changes to this project are documented here.
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versioning: [SemVer](https://semver.org/).
 
+## [0.20.0] — 2026-12-25
+
+### Added
+- `show-setup PLAN -o DIR` builds a night of several bands on one desk from a JSON show plan
+  (`docs/show-plan.md`): the show with its base scene and a snippet for each cue, each band's
+  finished state as a scene, and a page for the desk. It prints strip by strip what each band's
+  rows leave in the others, with the filter that would carry it, and exits 1 with nothing
+  written for a line left that the plan does not accept, a row that splits a pair the base
+  links, or a row that carries a line the plan protects.
+- `show-push PLAN` puts that show into the desk's own scene, snippet and cue slots, fires every
+  row and reads the whole desk after each, then puts the mix back as it was. It writes nothing
+  over another show without `--replace`; the plan's own rows are written whole, number, skip and
+  MIDI included. When the desk stops answering, or on Ctrl-C, it prints the `load` that puts the
+  mix back. `--dry-run` only reads.
+- `show-save PLAN BAND` saves a band's slots from the desk after a soundcheck, and the whole
+  desk as that band's newest scene, and prints what the desk holds that the band's rows would
+  not bring back.
+- `show-go PLAN BAND` fires a band's rows, reads the desk back, and exits 1 for a line that did
+  not land. `--reset` fires the base scene first.
+- `X32SCENE_SETTLE` is the default of `--settle`, on `show-push` and `show-go`.
+- `config/example-show.json`, a show plan to start from.
+- Library: `orchestrators.show_night`, `show_desk` and `show_band` behind the four commands;
+  `services.recall`, what recalling a snippet does to a scene; `changeover`, what one band's rows
+  leave in another; `strip_moves`, changed lines in the words of the desk's surface; `strays`,
+  what a desk holds besides a band's rows; `desk_show`, the desk's show memory; and
+  `snippets.field_of`, `snippet_filter.spelled`, `show.show_safes` and
+  `osc_pull.pull_whole_scene`.
+
 ## [0.19.0] — 2026-12-23
 
 ### Added

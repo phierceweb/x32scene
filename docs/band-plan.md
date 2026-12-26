@@ -4,9 +4,10 @@ The JSON document `x32scene band-setup TEMPLATE PLAN.json -o OUT.scn` applies to
 known-good template scene: names, head amps, per-channel processing, DCA membership,
 monitor mixes, effects, routing, the output patch and the USB record patch, in one file.
 
-Do not confuse it with the two other JSON documents this tool reads. A **plan** *writes* a
-scene; the [preflight config](preflight-config.md) and the [stage sidecar](stage-sidecar.md)
-only *check* one.
+Do not confuse it with the other JSON documents this tool reads. This plan *writes* a
+scene; a [show plan](show-plan.md) *writes* a show from several; the
+[preflight config](preflight-config.md) and the [stage sidecar](stage-sidecar.md) only
+*check* one.
 
 Start from [`config/example-plan.json`](../config/example-plan.json).
 

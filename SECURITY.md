@@ -25,12 +25,18 @@ classes of issue include:
   corrupt captured console state.
 - A crafted file that gets `load` to write anything but the parameters a scene or snippet
   carries, or a group the file's own header leaves out of its recall.
+- A crafted show plan that gets `show-setup` to write outside the folder it was given, or
+  `show-push`, `show-save` or `show-go` to write to the desk anything but the show it describes.
 
 The live layer reads the desk: it queries its state, memory index and meters, and `watch`
-subscribes to the desk's change reports with `/xremote`. One command, `load`, writes: it puts
-the parameter lines of a scene or snippet you name onto the desk, over the local network,
+subscribes to the desk's change reports with `/xremote`. Four commands write to it, over the
+local network. `load` puts the parameter lines of a scene or snippet you name onto the desk,
 and refuses a file that carries anything else, such as the desk's actions or preferences
-(`/-action`, `/-prefs`). Nothing else sets a parameter.
+(`/-action`, `/-prefs`). `show-push` loads the scenes of a show plan the same way, saves them
+into scene and snippet slots, writes the show's name and cue list, fires each row, and puts
+back the mix it found. `show-save` saves what the desk holds into a band's snippet slots, with
+the plan's filters, or into scene slot 0. `show-go` fires a band's rows. No other command sets
+or recalls anything.
 The tool sends nothing off the local network and stores no credentials. Scene files may
 contain venue and personnel names — treat them as private data when attaching one to a
 report, and prefer an anonymized reproduction.

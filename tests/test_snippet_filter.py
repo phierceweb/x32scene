@@ -10,7 +10,7 @@ from x32scene.model import Line
 from x32scene.services.routing import channel_sources, resolve_in_slot_number
 from x32scene.services.routing_edit import set_input
 from x32scene.services.snippet_filter import (STRIP_CATEGORIES, filtered_snippet,
-                                              header_from_names)
+                                              header_from_names, needs_strips, spelled)
 from x32scene.services.snippets import EVENTTYP_BITS, SnippetHeader, read_header, snippet_lines
 
 EXAMPLE = os.path.join(os.path.dirname(__file__), "fixtures", "example.scn")
@@ -59,9 +59,9 @@ class HeaderFromNamesTest(unittest.TestCase):
     def test_a_category_matches_in_any_case_and_spacing(self):
         want = header_from_names("n", ["Fader, Pan", "Send M/C, LR", "Gate & Comp"], [])
         self.assertEqual(want.eventtyp, 1 << 6 | 1 << 11 | 1 << 3)
-        for spelled in (["fader, pan", "SEND M/C, LR", "gate & comp"],
-                        ["  Fader,   Pan ", "send  m/c, lr", "Gate  &  Comp", "Fader, Pan"]):
-            self.assertEqual(header_from_names("n", spelled, []), want)
+        for typed in (["fader, pan", "SEND M/C, LR", "gate & comp"],
+                      ["  Fader,   Pan ", "send  m/c, lr", "Gate  &  Comp", "Fader, Pan"]):
+            self.assertEqual(header_from_names("n", typed, []), want)
 
     def test_strip_is_the_thirteen_per_strip_categories(self):
         h = header_from_names("n", ["STRIP"], [])
@@ -81,6 +81,26 @@ class HeaderFromNamesTest(unittest.TestCase):
                 h = header_from_names("n", [], [spec])
                 self.assertEqual(getattr(h, mask), bits)
                 self.assertEqual(h.channels | h.auxbuses | h.maingrps, bits)
+
+    def test_a_header_spells_as_short_as_it_types(self):
+        for cats, strips in ((["Send 1-8"], ["ch5", "ch9-10", "bus1-4"]),
+                             (["strip"], ["ch", "auxin2-3", "fxrtn", "mtx6", "main/st", "dca1-7"]),
+                             (["strip", "FX 1", "Monitor"], ["main/st", "main/m", "dca"]),
+                             (["Preamp HA", "Config"], ["ch1", "ch3", "ch5-32"]),
+                             (["Routing"], [])):
+            with self.subTest(filter=cats, strips=strips):
+                self.assertEqual(spelled(header_from_names("n", cats, strips)), (cats, strips))
+        rng = random.Random(8)
+        for _ in range(200):
+            header = random_header(rng)
+            self.assertEqual(header_from_names("r", *spelled(header)).describe(),
+                             header.describe())
+
+    def test_a_per_strip_category_with_no_strip_is_named(self):
+        for cats, strips, want in ((["EQ", "Config"], [], "Config"), (["FX 2", "Mute"], [], "Mute"),
+                                   (["EQ"], ["mtx1"], None), (["FX 2"], [], None), ([], [], None)):
+            with self.subTest(filter=cats, strips=strips):
+                self.assertEqual(needs_strips(header_from_names("n", cats, strips)), want)
 
     def test_an_unknown_name_is_refused(self):
         for cats, strips, said in (

@@ -17,7 +17,7 @@ The file kinds it handles, all byte-faithful (`Scene.parse(text).dump() == text`
 | `.chn` | one channel strip, per section | yes | yes — `extract-preset` / `apply-preset` |
 | `.efx` | one effect slot | yes | yes — `extract-fx` / `apply-fx` |
 | `.rou` | the input routing banks | yes | yes — `extract-routing` / `apply-routing` |
-| `.shw` | a show: cues that recall scenes and snippets | yes | yes — `show-build` |
+| `.shw` | a show: cues that recall scenes and snippets | yes | yes — `show-setup`, `show-build` |
 
 [format.md](format.md) documents every line of every kind; [console-behavior.md](console-behavior.md)
 what the desk does with them.
@@ -32,6 +32,7 @@ what the desk does with them.
 - [Carry things between scenes](#carry-things-between-scenes)
 - [Change the desk without loading a whole scene](#change-the-desk-without-loading-a-whole-scene)
 - [Describe a whole night](#describe-a-whole-night)
+- [Several bands on one desk](#several-bands-on-one-desk)
 - [Check a scene before a gig](#check-a-scene-before-a-gig)
 - [The live desk (read-only)](#the-live-desk-read-only)
 - [Getting a file onto the desk](#getting-a-file-onto-the-desk)
@@ -139,6 +140,19 @@ writes the same change as a snippet. Every section, and the rules a plan must sa
 `show-build -o DIR --name NAME --scene … --snippet … --cue "1 Opener scene=0 snippet=1"`
 writes a show — the index plus its companion files — in the shape X32-Edit imports.
 
+## Several bands on one desk
+
+A changeover by snippets leaves on the desk whatever the next band's snippets do not write: a
+fader, a mute, a send the last band set. One [show plan](show-plan.md) names a base scene, each
+band's own scene, and the cues with the filter each is cut by; these work from it.
+
+| Command | Does |
+|---|---|
+| `show-setup PLAN -o DIR` | cuts each band's cues from its own scene and writes the show X32-Edit imports, each band's finished state as a scene, and a page for the desk. Nothing is written while one band would leave a line in another that the plan does not accept, a cue splits a pair the base links, or a cue carries a line the plan protects: the report says which, strip by strip, with the filter that would carry it |
+| `show-push PLAN` | puts that show into the desk's own scene, snippet and cue slots, fires every row and reads the whole desk after each to prove it, then puts the mix back as it was |
+| `show-save PLAN BAND` | after a soundcheck, saves the band's slots from the desk and the whole desk as that band's newest scene, and tells what the desk holds that its rows would not bring back |
+| `show-go PLAN BAND` | fires the band's rows, reads the desk back, and names what did not land, what another band left and what was moved by hand |
+
 ## Check a scene before a gig
 
 | Command | Checks |
@@ -159,7 +173,9 @@ writes a show — the index plus its companion files — in the shape X32-Edit i
 | `watch REFERENCE` | a timestamped log of every change made on the desk while it runs — by the surface or another client — each moved field named, then the net change against the start; `--snippet` saves that net change as a snippet |
 
 Nothing here writes to the desk; `watch` only subscribes to its change reports
-(`/xremote`). `load`, below, is the one command that does.
+(`/xremote`). Four commands do: `load` writes a file's lines ([below](#getting-a-file-onto-the-desk)),
+and `show-push`, `show-save` and `show-go` write a night into the desk's show memory, save a
+band's slots and fire its rows ([above](#several-bands-on-one-desk)).
 
 ## Getting a file onto the desk
 
@@ -187,6 +203,7 @@ Nothing here writes to the desk; `watch` only subscribes to its change reports
 
 ## What it does not do
 
-- Write DP48 personal-monitor presets, or the MIDI fields of a cue (written as none).
+- Write DP48 personal-monitor presets, or the MIDI fields of a cue (written as none, in a
+  `.shw` and in the desk's own cue list).
 - Write the TrueEQ graphic EQs (`TEQ`, `TEQ2`): they decode for reading only. `GEQ` and
   `GEQ2` bands write, verified on a console.
