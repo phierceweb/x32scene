@@ -2,8 +2,10 @@
 the fake desk."""
 
 import re
+import shlex
 import shutil
 import unittest
+from contextlib import chdir
 
 from tests.desk_case import STAMP, DeskCase
 from tests.night_bands import base
@@ -21,6 +23,8 @@ def shown(first: str) -> str:
 
 
 class ExampleOnTheDeskTest(DeskCase):
+    whole = True
+
     def setUp(self):
         super().setUp()
         self.file = str(shutil.copy(PLAN, self.dir / "plan.json"))
@@ -38,6 +42,13 @@ class ExampleOnTheDeskTest(DeskCase):
         rc, out, err = self.run_on(desk, cmd, self.file, *args)
         self.assertEqual(err, "")
         return rc, out.replace(f"{self.dir}/", "")
+
+    def test_show_edit(self):
+        """The command the page shows above its report, typed in the plan's folder."""
+        (line,) = re.findall(r"^    x32scene (show-edit .*--to .*)$", PAGE, re.M)
+        with chdir(self.dir):
+            rc, out, err = self.run_cli(*shlex.split(line))
+        self.assertEqual((rc, err, STAMP.sub("<now>", out)), (0, "", shown("base   ")))
 
     def test_show_push(self):
         self.assertEqual(self.says(self.desk(), "show-push"), (0, shown("the whole mix moves")))

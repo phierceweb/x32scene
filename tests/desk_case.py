@@ -7,7 +7,7 @@ from collections.abc import Callable
 from pathlib import Path
 from unittest import mock
 
-from tests.night_bands import alt, base, write_plan
+from tests.night_bands import alt, base, blue, red, small, write_plan
 from tests.setup_case import SetupCase
 from tests.show_desk import WRITES, ShowDesk
 from x32scene import Scene
@@ -38,22 +38,31 @@ class DeskShowCase(unittest.TestCase):
 
 
 class DeskCase(SetupCase):
+    whole = False   # the fixture's every line, and not those of ``small``
+
     def plan(self, scenes=None, *, pulls: str | None = "pulls", **keys) -> str:
+        scenes = {"base": base(), "blue": blue(), "red": red()} | (scenes or {})
+        scenes = {key: self.sized(scene) for key, scene in scenes.items()}
         return write_plan(self.dir, scenes, **({"pulls": pulls} if pulls else {}) | keys)
+
+    def sized(self, scene: Scene) -> Scene:
+        return scene if self.whole else small(scene)
 
     def night(self, plan: str) -> Night:
         return build_night(load_plan(plan))
 
     def desk(self, scene: Scene | None = None, kind: type[ShowDesk] = ShowDesk, **kw) -> ShowDesk:
         """A running desk whose mix is ``scene``, by default one that is no band's."""
-        desk = kind((scene or alt()).dump(), **kw)
+        desk = kind((scene or self.sized(alt())).dump(), **kw)
         desk.start()
         self.addCleanup(desk.__exit__)
         return desk
 
     def ready(self, plan: str, *rows: int, **kw) -> ShowDesk:
         """A running desk that holds the plan's show, once ``rows`` are fired, row 1 the base."""
-        night, desk = self.night(plan), self.desk(**kw)
+        night = self.night(plan)
+        has = {ln.path for ln in night.base.scene.lines}
+        desk = self.desk(Scene([ln for ln in alt().lines if ln.path in has]), **kw)
         files = night.files()
         for line in files[f"{night.plan.show}.shw"].splitlines()[2:]:
             slot, _, fields = line.partition(" ")

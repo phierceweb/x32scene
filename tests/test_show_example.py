@@ -1,9 +1,11 @@
-"""``config/example-show.json`` builds, and ``docs/show-plan.md`` shows what it really prints."""
+"""``config/example-show.json`` builds, ``docs/show-plan.md`` shows what it really prints, and the
+code ``docs/python-api.md`` has for a night runs on it."""
 
 import json
 import re
 import shutil
 import unittest
+from contextlib import chdir
 from pathlib import Path
 
 from tests.night_bands import base
@@ -16,6 +18,7 @@ from x32scene.services.transforms import set_fader
 ROOT = Path(__file__).parent.parent
 PLAN = ROOT / "config" / "example-show.json"
 PAGE = (ROOT / "docs" / "show-plan.md").read_text(encoding="utf-8")
+API = (ROOT / "docs" / "python-api.md").read_text(encoding="utf-8")
 
 
 class ExampleTest(SetupCase):
@@ -74,6 +77,21 @@ headliner   nothing     -
             else:
                 for key, value in json.loads("{" + piece + "}").items():
                     self.assertEqual(value, plan[key] if key != "protect" else plan[key][1:])
+
+    def test_the_library_pages_code_for_a_night_runs(self):
+        shutil.copy(PLAN, self.dir / "show.json")
+        for name in ("base", "opener", "headliner"):
+            base().save(str(self.dir / f"{name}.scn"))
+        blocks = [block for block in re.findall(r"^```python\n(.*?)^```$", API, re.S | re.M) if ".show_" in block]
+        self.assertEqual(len(blocks), 2)
+        names = {}
+        with chdir(self.dir):
+            for block in blocks:
+                exec(block, names)
+        self.assertEqual(names["night"].blocking, [])
+        lands = names["edited"].targets[1].lands
+        self.assertEqual({row.name: [c.path for c in changes] for row, changes in lands.rows.items()},
+                         {"Opener stage": ["/ch/06/mix/fader"]})
 
 
 if __name__ == "__main__":

@@ -6,7 +6,7 @@ import unittest
 from unittest import mock
 
 from tests.desk_case import DeskCase
-from tests.night_bands import BLUE_LEAVES, RED_LEAVES, alt, base
+from tests.night_bands import BLUE_LEAVES, RED_LEAVES, alt, base, small
 from tests.show_desk import ROOT, ShowDesk
 from x32scene import _views_show_desk as view
 from x32scene.orchestrators.show_desk import Pushed
@@ -17,7 +17,7 @@ FOUND = "found     the mix is back as it was"
 
 
 def was(desk: ShowDesk) -> bool:
-    return desk.scene().dump() == alt().dump().split("\n", 1)[1]
+    return desk.scene().dump() == small(alt()).dump().split("\n", 1)[1]
 
 
 class Meddler(ShowDesk):
@@ -48,7 +48,7 @@ class PutBackTest(DeskCase):
         self.assertEqual(desk.sent, [])
         self.assertIn(f"""\
 base.scn is not on the desk as it is in the file:
-pass 1: 459 line(s) written
+pass 1: 209 line(s) written
 pass 2: 1 line(s) written
 pass 3: 1 line(s) written
 1 path(s) the desk answers with another value after 3 pass(es):
@@ -58,7 +58,7 @@ pass 3: 1 line(s) written
 """, out)
         self.assertTrue(out.endswith("""\
 stopped   the desk does not hold base.scn
-found     the mix is back as it was (458 lines)
+found     the mix is back as it was (208 lines)
 the show on the desk is not finished: run show-push again
 """), out[-300:])
 
@@ -105,7 +105,7 @@ row 3     Blue strip: 2 lines off
             ch 30 Click     in Guitar 2 L -20.0 (the show  -9.3)   in Guitar 2 tap POST (the show PRE)
 """, out)
         self.assertIn("\nrow 2     Blue sends landed\nrow 4     Red strips landed\n", out)
-        self.assertTrue(out.endswith(f"{FOUND} (462 lines)\n"
+        self.assertTrue(out.endswith(f"{FOUND} (212 lines)\n"
                                      "the show is on the desk; row 3 did not land\n"), out[-300:])
 
     def test_row_1_that_does_not_land(self):

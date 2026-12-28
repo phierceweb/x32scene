@@ -100,11 +100,17 @@ class NumberRuleTest(unittest.TestCase):
         for tok in FIXED:
             self.check(tok, full=True)
 
-    def test_generated_tokens_follow_the_rule(self):
+    def test_generated_tokens_follow_the_rule_1_of_2(self):
+        self.half(0)
+
+    def test_generated_tokens_follow_the_rule_2_of_2(self):
+        self.half(1)
+
+    def half(self, first: int) -> None:
         rng = random.Random(20261205)
-        for _ in range(GENERATED):
-            self.check("".join(rng.choice(ALPHABET) for _ in range(rng.randint(1, 5))),
-                       full=False)
+        tokens = ["".join(rng.choice(ALPHABET) for _ in range(rng.randint(1, 5))) for _ in range(GENERATED)]
+        for tok in tokens[first::2]:
+            self.check(tok, full=False)
 
 
 if __name__ == "__main__":

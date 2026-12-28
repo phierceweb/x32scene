@@ -3,6 +3,7 @@ with edits made here, so what one leaves in the other follows from which edits i
 
 import json
 import os
+import re
 from pathlib import Path
 
 from x32scene import Scene
@@ -20,6 +21,16 @@ def base() -> Scene:
 
 def alt() -> Scene:
     return Scene.load(os.path.join(FIX, "example-alt.scn"))
+
+
+# what a file of a whole console must have, then every line of the strips a small desk has
+_SMALL = re.compile(r"#.*|/config/.*|/headamp/.*|/(ch|bus)/\d\d/config|"
+                    r"/(ch/(0[1-35-9]|1[0-2]|2[02]|30)|(auxin|fxrtn|mtx)/01|bus/0[12]|main/(st|m)|dca/1|fx/1)(/.*)?")
+
+
+def small(scene: Scene) -> Scene:
+    """``scene`` as a desk of a few strips has it: a third of the lines."""
+    return Scene([ln for ln in scene.lines if _SMALL.fullmatch(ln.path)])
 
 
 def blue() -> Scene:

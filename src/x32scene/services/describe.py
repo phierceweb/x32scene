@@ -16,6 +16,7 @@ from .fx import FX_PARAMS
 from .routing import channel_headamp_index
 
 _STRIP = re.compile(r"^(/(?:ch|auxin|fxrtn|bus|mtx)/\d+|/main/(?:st|m)|/dca/\d)(/.*)?$")
+_SETTINGS = re.compile(r"^(/fx/\d)/par$")
 _FAMILIES = ("ch", "auxin", "fxrtn", "bus", "mtx", "main", "dca")
 _SECTIONS = ("scene", "headamp", "outputs", "routing", "config", "fx", "other")
 
@@ -91,11 +92,17 @@ def _place(scene: Scene, path: str, owners: dict[int, int]) -> tuple[str, str]:
     return "other", path
 
 
+def effect(scene: Scene, path: str) -> str:
+    """The type of the effect whose settings ``path`` holds, "" when it holds none's or
+    ``scene`` does not say."""
+    m = _SETTINGS.match(path)
+    line = scene.get(m[1]) if m else None
+    return line.args[0] if line and line.args else ""
+
+
 def _names(scene: Scene, path: str, nargs: int) -> list[str]:
-    m = re.match(r"^/fx/(\d)/par$", path)
-    if m:
-        tline = scene.get(f"/fx/{m.group(1)}")
-        code = tline.args[0] if tline and tline.args else ""
+    if _SETTINGS.match(path):
+        code = effect(scene, path)
         names = (FX_PARAMS.get(code)
                  or {"GEQ": geq_param_names(False), "GEQ2": geq_param_names(True),
                      "TEQ": geq_param_names(False), "TEQ2": geq_param_names(True)}.get(code))

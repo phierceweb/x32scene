@@ -1,6 +1,7 @@
 """What ``show-save`` does when the desk moves under it, stops answering or does not take a save, and
 which pull the night is built from afterwards."""
 
+import functools
 import re
 import unittest
 from datetime import datetime, timedelta
@@ -12,6 +13,7 @@ from tests.test_show_save import SaveCase
 from x32scene.orchestrators.show_night import pull_path
 from x32scene.services import desk_show
 from x32scene.services.buslink import set_bus_link
+from x32scene.services.desk_show import DeskShow
 from x32scene.services.headamp import set_input_headamp
 from x32scene.services.iem import set_iem_send
 from x32scene.services.routing_edit import set_input
@@ -99,7 +101,8 @@ class FailureTest(SaveCase):
         for key in ("blue", "base"):
             with self.subTest(key):
                 desk = self.ready(plan, 1, 3, 2, meddle=lambda _desk, addr, _args: addr == "/save")
-                rc, out, err = self.run_on(desk, "show-save", plan, key, timeout="0.02")
+                with mock.patch("x32scene._cli_show_desk.DeskShow", functools.partial(DeskShow, answer=0.5)):
+                    rc, out, err = self.run_on(desk, "show-save", plan, key, timeout="0.02")
                 self.assertEqual((rc, out, self.pulls()), (2, "", []))
                 self.assertTrue(err.endswith(f"; {AGAIN}"), err)
 
@@ -212,6 +215,7 @@ class PairsTest(SaveCase):
     def test_a_pair_is_judged_on_the_desks_links(self):
         """The base has them single: the engineer linked them at the soundcheck, and the desk copies
         what a row recalls for one side onto the other."""
+        self.whole = True   # a bus link is a line of every channel
         cues = [*PLAN["cues"], {"name": "Blue plate", "from": "blue", "filter": ["Fader, Pan"], "strips": ["bus13"]}]
         bands = {"blue": {"scene": "blue.scn", "recall": ["Blue strip", "Blue sends", "Blue plate"]},
                  "red": PLAN["bands"]["red"]}

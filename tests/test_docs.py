@@ -99,7 +99,7 @@ def test_every_variable_a_flag_falls_back_to_is_in_that_commands_help():
 
 
 def test_the_intro_documents_force_for_every_writing_command():
-    assert _names(_intro(), "--force") and "Every writing command takes that flag" in _intro()
+    assert _names(_intro(), "--force") and "Every command with `-o` takes that flag" in _intro()
     lacking = sorted(name for name, sp in _subparsers().items()
                      if any("-o" in a.option_strings for a in sp._actions)
                      and "--force" not in _long_flags(sp))

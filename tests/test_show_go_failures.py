@@ -76,6 +76,7 @@ class StoppedTest(GoCase):
             self.assertEqual(self.run_on(desk, "show-go", plan, "blue"), (130, "", "stopped: nothing was fired\n"))
 
     def test_a_pair_the_desk_links_and_a_row_splits(self):
+        self.whole = True   # a bus link is a line of every channel
         cues = [*PLAN["cues"], {"name": "Blue plate", "from": "blue", "filter": ["Fader, Pan"], "strips": ["bus13"]}]
         bands = {"blue": {"scene": "blue.scn", "recall": ["Blue plate"]}, "red": PLAN["bands"]["red"],
                  "rest": {"scene": "blue.scn", "recall": ["Blue strip", "Blue sends"]}}

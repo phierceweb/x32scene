@@ -66,7 +66,8 @@ def a_band(rnd: random.Random, house: Scene) -> Scene:
     """``house`` with none, some or many of its lines as another strip or fixture has them, a
     link line shuffled now and then, and half the time each value as a desk saves it."""
     band = _relinked(rnd, Scene.parse(house.dump()), 0.2)
-    for ln in rnd.sample(band.lines[1:], rnd.choice((0, 60, 400, 1200))):
+    lines = band.lines[1:]
+    for ln in rnd.sample(lines, min(len(lines), rnd.choice((0, 60, 400, 1200)))):
         ln.set_fields(rnd.choice(_donors()[_shape(ln)]))
     if rnd.random() < 0.5:
         for ln in band.lines[1:]:
@@ -141,6 +142,30 @@ def a_night(rnd: random.Random) -> Night:
         "show": "Generated", "base": {"scene": "house.scn", "name": "House"},
         "bands": {key: {"scene": f"{key}.scn", "recall": recalls[key]} for key in bands},
         "cues": cues, "protect": [a_filter(rnd) for _ in range(rnd.choice((0, 0, 1, 2)))]})
+
+
+_KEPT = re.compile(r"/ch/\d\d/config|/bus/\d\d/config")   # with the head amps, what makes a file a whole console's
+
+
+def on_a_few_strips(rnd: random.Random, night: Night) -> Night:
+    """``night`` with every line of a third of its strips, pairs whole, and of others only what a
+    file must have; each cue still carries something."""
+    pairs = [{f"/{family}/{n:02d}", f"/{family}/{n + 1:02d}"} for family, last in STRIPS.items()
+             for n in range(1, last, 2)] + [{f"/{main}"} for main in MAINS]
+    keep = set().union(*rnd.sample(pairs, len(pairs) // 3))
+
+    def cut_down(scene: Scene) -> Scene:
+        def stays(path: str) -> bool:
+            strip = re.match(r"/(dca|ch|auxin|fxrtn|bus|mtx)/(\d+)|/main/(st|m)", path)
+            return strip is None or _KEPT.fullmatch(path) is not None or (
+                f"/{strip[1]}/{int(strip[2]):02d}" if strip[1] else strip[0]) in keep
+        return Scene([ln for ln in scene.lines if stays(ln.path)])
+
+    for cue in night.plan["cues"]:
+        rest = [pair for pair in pairs if pair & named(cue)]
+        while len(filtered_snippet(cut_down(night.bands[cue["from"]]), header_of(cue)).scene.lines) < 2:
+            keep |= rest.pop()
+    return Night(cut_down(night.house), {key: cut_down(band) for key, band in night.bands.items()}, night.plan)
 
 
 def desk(scene: Scene) -> dict[str, tuple[str, ...]]:

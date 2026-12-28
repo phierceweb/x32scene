@@ -9,11 +9,13 @@ from collections.abc import Iterable
 from dataclasses import dataclass, replace
 
 from ..model import Line, Scene, slot_number
+from ..tables import decode_source
 from .channelfx import pair_linked
 from .describe import (
-    Described, _headamp_owners, _names, _place, _rank, describe, strip_label,
+    Described, _headamp_owners, _names, _place, _rank, _value, describe, effect, strip_label,
 )
 from .diff import Change
+from .recall import same
 from .routing import resolve_in_slot
 from .snippets import field_of
 
@@ -92,8 +94,11 @@ def _told(scene: Scene, thing: str, token: str) -> str:
     if thing in ("DCAs", "mute groups"):
         bits = token.lstrip("%")[::-1]
         return " ".join(str(n) for n, bit in enumerate(bits, start=1) if bit == "1") or "none"
-    if thing == "source" and (slot := slot_number(token)) is not None:
-        return resolve_in_slot(scene, slot)
+    if (n := slot_number(token)) is not None:
+        if thing == "source":
+            return resolve_in_slot(scene, n)
+        if thing == "user-in":
+            return decode_source(n)
     return {"ON": "on", "OFF": "off"}.get(token, token)
 
 
@@ -106,7 +111,8 @@ def _heard(change: Change) -> Move:
     return Move("in", "", value, was)
 
 
-def _moves(scene: Scene, d: Described, change: Change) -> list[Move]:
+def _moves(scene: Scene, d: Described, change: Change, on: Scene) -> list[Move]:
+    """``d`` by what it touches; a source of the after side is the input its slot has in ``on``."""
     if d.note in ("added", "removed"):
         sides = ("present", _ABSENT) if d.note == "added" else (_ABSENT, "present")
         return [Move(_thing(d), "", *sides)]
@@ -114,13 +120,32 @@ def _moves(scene: Scene, d: Described, change: Change) -> list[Move]:
     for name, was, value in d.fields:
         thing, field = _named(d, name)
         if thing != "in" or field:
-            out.append(Move(thing, field, _told(scene, thing, value), _told(scene, thing, was)))
+            out.append(Move(thing, field, _told(on, thing, value), _told(scene, thing, was)))
         elif not out:
             out.append(_heard(change))
     if d.note:
         was, value = re.findall(r"\d+", d.note)
         out.append(Move(_thing(d), "fields", value, was))
     return out
+
+
+def told_alike(change: Change, scene: Scene, desk: Scene, held: Line) -> bool:
+    """Whether what is told of ``change``, made in ``scene``, is so on ``desk``, whose line is
+    ``held``: the line is the same, or each value that moved reads the same on both."""
+    was, now = (Line.parse(raw).args if raw else [] for raw in (change.before, change.after))
+    if effect(scene, held.path) != effect(desk, held.path):
+        return False
+    if same(held.path, now, held.args):
+        return True
+    if not len(was) == len(now) == len(held.args):
+        return False
+    args = [n if same(held.path, now, [*now[:i], h, *now[i + 1:]]) else h
+            for i, (n, h) in enumerate(zip(now, held.args, strict=True))]
+    d = _described(scene, change, {})
+    moved = [h for a, b, h in zip(was, now, args, strict=True) if a != b]
+    fields = [(name, a, _value(held.path, name, h)) for (name, a, _), h in zip(d.fields, moved, strict=True)]
+    there = _moves(scene, replace(d, fields=fields), replace(change, after=" ".join([held.path, *args])), desk)
+    return [m.value for m in _moves(scene, d, change, scene)] == [m.value for m in there]
 
 
 def _label(scene: Scene, group: str) -> str:
@@ -183,11 +208,16 @@ def _by_mix(scene: Scene, told: dict[str, list[Move]]) -> list[StripMoves]:
     return out
 
 
-def strip_moves(scene: Scene, changes: Iterable[Change]) -> list[StripMoves]:
+def strip_moves(scene: Scene, changes: Iterable[Change], desk: Scene | None = None) -> list[StripMoves]:
     """``changes``, their lines in the form a snippet writes them, as what moved on each strip:
     strips in console order, then the console-wide sections. A change's after side is the
     value, its before side what that is held against; ``scene`` names strips and mixes and
-    says which buses are linked."""
+    says which buses are linked. Given ``desk``, a source whose line it holds is the input that
+    slot has there."""
+    def on(change: Change) -> Scene:
+        held = desk.get(change.path) if desk and change.after else None
+        return desk if held and held.args == Line.parse(change.after).args else scene
+
     owners = _headamp_owners(scene)
     own: dict[str, list[Move]] = {}
     sends: dict[str, dict[int, list[Move]]] = {}
@@ -195,9 +225,9 @@ def strip_moves(scene: Scene, changes: Iterable[Change]) -> list[StripMoves]:
         d = _described(scene, change, owners)
         own.setdefault(d.group, [])
         if m := _SEND.match(change.path):
-            sends.setdefault(d.group, {})[int(m[1])] = _moves(scene, d, change)
+            sends.setdefault(d.group, {})[int(m[1])] = _moves(scene, d, change, scene)
         else:
-            own[d.group] += _moves(scene, d, change)
+            own[d.group] += _moves(scene, d, change, on(change))
     return _by_mix(scene, {
         group: own[group] + _mixes(scene, "/mtx" if group.startswith(("/bus/", "/main/"))
                                    else "/bus", sends.get(group, {}))

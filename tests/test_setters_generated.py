@@ -12,8 +12,7 @@ from unittest import mock
 from tests import (  # noqa: F401 - register their setters
     setter_inputs_files, setter_inputs_headamp, setter_inputs_look,
 )
-from tests.setter_inputs import SETTERS, Args, scene_lines
-from x32scene import Scene
+from tests.setter_inputs import SETTERS, Args, as_scene, scene_lines
 from x32scene.model import Line
 from x32scene.services import (
     buslink, channelfx, fx, headamp, iem, preamp, presets, routing_edit, stagebox, transforms,
@@ -63,7 +62,7 @@ def run_setter(name, seed, n):
         call.valid, call.typed = call.valid and args.valid, call.typed and args.typed
         lines, harmed = scene_lines(rnd, call)
         text = "\n".join(lines)
-        scene, error = Scene.parse(text), None
+        scene, error = as_scene(text), None
         try:
             call.edit(scene)
         except Exception as e:  # noqa: BLE001 - whatever is raised, the scene must be whole

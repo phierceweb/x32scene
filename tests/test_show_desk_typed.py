@@ -12,7 +12,7 @@ from collections import Counter
 
 from tests.edit_inputs import LINKS
 from tests.night_desk import NightDesk, NightDeskCase, body, paired
-from tests.night_inputs import Night, _donors, _shape, a_night, desk, fire, off, on_steps
+from tests.night_inputs import Night, _donors, _shape, a_night, desk, fire, off, on_a_few_strips, on_steps
 from tests.test_changeover_generated import pair_problems
 from tests.typed_nights import Typed, a_name, nothing_to_settle, selected
 from x32scene import Scene
@@ -22,18 +22,22 @@ EMPTY_ROW = '0 "" 0 -1 -1 0 1 0 0'
 
 
 class TypedDeskTest(NightDeskCase):
-    def test_what_bands_left_and_a_row_a_linked_pair_undoes(self):
-        self.a_night_that_reaches(80, "another show", "another snippet", "another row", "a row past the last",
-                                  "landed", "a row undone", "left", "moved from a band's value")
+    def test_a_row_a_linked_pair_undoes(self):
+        self.a_night_that_reaches(498, "another show", "another snippet", "another row", "a row past the last",
+                                  "landed", "a row undone", "moved from a band's value")
+
+    def test_what_bands_left(self):
+        self.a_night_that_reaches(540, "another show", "another snippet", "another row", "a row past the last",
+                                  "landed", "left", "moved from a band's value")
 
     def test_protected_lines_and_a_base_saved_with_a_bands_lines(self):
-        self.a_night_that_reaches(23, "another scene", "landed", "landed after row 1", "protected", "moved",
+        self.a_night_that_reaches(335, "another scene", "landed", "landed after row 1", "protected", "moved",
                                   "a band saved", "the base saved", "with a band's lines")
 
     def a_night_that_reaches(self, n: int, *kinds: str) -> None:
         """A push, then five times something moved by hand and a changeover or a save."""
         rnd = random.Random(f"typed-{n}")
-        typed = Typed(rnd, nothing_to_settle(rnd, a_night(rnd)), self.dir.resolve(), pulls="pulls")
+        typed = Typed(rnd, nothing_to_settle(rnd, on_a_few_strips(random.Random(f"strips {n}"), a_night(rnd))), self.dir.resolve(), pulls="pulls")
         typed.save(accept=["*"])
         at = self.found(typed.night, f"typed-{n}")
         seen = Counter(self.push(rnd, at, typed))

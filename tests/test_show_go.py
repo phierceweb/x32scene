@@ -153,7 +153,7 @@ class NotLandedTest(GoCase):
     def test_lines_a_row_should_have_moved(self):
         plan = self.plan(**CLEAN)
         desk = self.ready(plan, kind=Deaf)
-        desk.lines = {ln.path: ln.raw for ln in base().lines[1:]}
+        desk.lines = {ln.path: ln.raw for ln in self.sized(base()).lines[1:]}
         self.assertEqual(self.go(desk, plan, "blue"), (1, """\
 row 3     Blue strip: 3 lines to move
 row 2     Blue sends: 2 lines to move
@@ -173,7 +173,7 @@ rows 3 and 2 did not land: run show-go again
                 plan = self.plan(accept=["*"], cues=cues, bands=PLAN["bands"] | {
                     "blue": {"scene": "blue.scn", "recall": [*recall, "Blue sends"]}})
                 desk = self.ready(plan, kind=Deaf)
-                desk.lines = {ln.path: ln.raw for ln in base().lines[1:]}
+                desk.lines = {ln.path: ln.raw for ln in self.sized(base()).lines[1:]}
                 rc, out = self.go(desk, plan, "blue")
                 self.assertEqual(rc, 1)
                 self.assertEqual(re.findall(r"^(row .*): 1 line off$", out, re.M), [last, "row 2     Blue sends"])
@@ -209,7 +209,7 @@ blue's rows landed, and 1 line they do not write moved
                 self.lines["/ch/30/mix"] = before
         plan = self.plan(**CLEAN)
         desk = self.ready(plan, kind=Safe, safes=[0, 0, 0, 0, 0, 1 << 13, 0, 0, 0, 0])
-        desk.lines = {ln.path: ln.raw for ln in base().lines[1:]}
+        desk.lines = {ln.path: ln.raw for ln in self.sized(base()).lines[1:]}
         self.by_hand(desk, lambda sc: set_fader(sc, 30, -4.0))
         rc, out = self.go(desk, plan, "blue", "--reset")
         self.assertEqual((rc, out.splitlines()[0]),
@@ -229,7 +229,7 @@ blue's rows landed, and 1 line they do not write moved
                                  ("/ch/09/mix", 64, "row 3 did not land: run show-go again\n")):
             with self.subTest(end):
                 desk = self.ready(plan, kind=Stiff, safes=[0, 0, 0, 0, safe, 0, 0, 0, 0, 0])
-                desk.stiff, desk.lines = stiff, {ln.path: ln.raw for ln in base().lines[1:]}
+                desk.stiff, desk.lines = stiff, {ln.path: ln.raw for ln in self.sized(base()).lines[1:]}
                 self.by_hand(desk, lambda sc: set_fader(sc, 30, -4.0))
                 rc, out = self.go(desk, plan, "blue", "--reset")
                 self.assertEqual((rc, out.splitlines(keepends=True)[-1]), (1, end))

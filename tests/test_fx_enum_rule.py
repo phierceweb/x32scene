@@ -54,14 +54,28 @@ class FxEnumRuleTest(unittest.TestCase):
         with open(os.path.join(ROOT, "docs", "cli.md"), encoding="utf-8") as fh:
             self.assertIn(CLI_SAYS, " ".join(fh.read().split()))
 
-    def test_every_parameter_follows_the_rule(self):
-        """Each enum parameter once, the kind of value and the slot (1-4) cycling."""
+    def test_every_parameter_follows_the_rule_1_of_4(self):
+        self.every_fourth(0)
+
+    def test_every_parameter_follows_the_rule_2_of_4(self):
+        self.every_fourth(1)
+
+    def test_every_parameter_follows_the_rule_3_of_4(self):
+        self.every_fourth(2)
+
+    def test_every_parameter_follows_the_rule_4_of_4(self):
+        self.every_fourth(3)
+
+    def every_fourth(self, first: int) -> None:
+        """Each enum parameter once over the four, the kind of value and the slot (1-4) cycling."""
         rng = random.Random(20261205)
         with tempfile.TemporaryDirectory() as d:
             out, plan = os.path.join(d, "o.scn"), os.path.join(d, "plan.json")
             for n, (code, name) in enumerate(PAIRS):
                 tokens = FX_ENUM_VALUES[code][name]
                 value, slot = _value(rng, tokens, n % KINDS), 1 + (n // KINDS) % 4
+                if n % 4 != first:
+                    continue
                 with self.subTest(code=code, name=name, value=value, slot=slot):
                     self.check(d, out, plan, code, name, tokens, value, slot)
 

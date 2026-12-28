@@ -13,7 +13,7 @@ from x32scene.model import Line, Scene
 from x32scene.services import osc as O
 from x32scene.services.recall import apply_snippet, written_lines
 from x32scene.services.snippet_filter import filtered_snippet
-from x32scene.services.snippets import SnippetHeader
+from x32scene.services.snippets import SnippetHeader, field_of
 
 ROOT = "/-show/showfile/"
 FIELDS = {"scene": ["name", "notes", "safes", "hasdata"],
@@ -97,6 +97,8 @@ class ShowDesk(Desk):
             return
         elif addr == "/node" and (slot := f"/{args[0]}".removeprefix(ROOT)) in self.memory:
             self.reply(client, "node", [self.line(slot) + "\n"])
+        elif addr == "/node" and (ln := self.one_field("/" + args[0])) is not None:
+            self.reply(client, "node", [ln.raw + "\n"])
         else:
             super().handle(addr, args, client)
 
@@ -126,10 +128,25 @@ class ShowDesk(Desk):
             apply_snippet(state, Scene(list(held.values())))
             self.lines = {ln.path: ln.raw for ln in state.lines}
 
+    def one_field(self, path: str) -> Line | None:
+        """The line a snippet writes for one field of a line the desk holds (``/ch/01/mix/fader``)."""
+        return None if path in self.lines or field_of(path) is None else written_lines(self.scene()).get(path)
+
+    def put(self, ln: Line) -> None:
+        if self.one_field(ln.path) is None:
+            super().store(ln.path, ln.raw)
+        else:
+            state = self.scene()
+            apply_snippet(state, Scene([ln]))
+            self.lines = {held.path: held.raw for held in state.lines}
+
     def store(self, path: str, raw: str) -> None:
-        super().store(path, raw)
-        if other := beside(Line.parse(raw), lambda p: Line.parse(self.lines[p]) if p in self.lines else None):
-            super().store(other.path, other.raw)
+        def held(at: str) -> Line | None:
+            return Line.parse(self.lines[at]) if at in self.lines else self.one_field(at)
+
+        self.put(Line.parse(raw))
+        if other := beside(Line.parse(raw), held):
+            self.put(other)
 
     def caught_up(self, _seconds: float = 0) -> None:
         """Wait until the desk has handled all it was sent: a test's ``sleep``."""

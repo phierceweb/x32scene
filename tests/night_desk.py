@@ -10,7 +10,7 @@ from unittest import mock
 
 from tests.desk_case import DeskCase
 from tests.edit_inputs import LINKS
-from tests.night_inputs import Night, a_band, a_night, on_steps
+from tests.night_inputs import Night, a_band, a_night, on_a_few_strips, on_steps
 from tests.show_desk import ShowDesk, beside
 from x32scene import Scene
 from x32scene.model import Line
@@ -67,7 +67,7 @@ class NightDeskCase(DeskCase):
     def a_plan(self, seed: str) -> tuple[Night, str]:
         """A night with nothing to settle but what it accepts, and its plan's path: no pair of its
         house is linked, so no row can split one."""
-        night = a_night(random.Random(seed))
+        night = on_a_few_strips(random.Random(f"strips {seed}"), a_night(random.Random(seed)))
         unlinked(night.house)
         night.plan.update(accept=["*"], protect=[], pulls="pulls")
         folder = self.dir / seed

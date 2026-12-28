@@ -37,6 +37,7 @@ the show is on the desk and every row landed
 
 class PushedTest(DeskCase):
     """One push, looked at from every side."""
+    whole = True
 
     def setUp(self):
         super().setUp()
@@ -54,7 +55,7 @@ class PushedTest(DeskCase):
             self.assertEqual(self.ran, (0, PUSHED.format(dir=self.dir), ""))
         with self.subTest("the mix is on disk before the desk is written to"):
             self.assertEqual([text.split("\n", 1)[1] for text in self.saw],
-                             [alt().dump().split("\n", 1)[1]])
+                             [self.sized(alt()).dump().split("\n", 1)[1]])
             self.assertRegex(self.saw[0], r'^#4\.0# "as found" ')
         with self.subTest("the desk is told this, in this order"):
             night = self.night(self.file)
@@ -78,7 +79,7 @@ class PushedTest(DeskCase):
                                  files[f"Night.{n:03d}.snp"].split("\n", 1)[1])
             self.assertEqual(self.on.held["scene/000"].dump(), files["Night.000.scn"].split("\n", 1)[1])
         with self.subTest("the mix is as it was"):
-            self.assertEqual(self.on.scene().dump(), alt().dump().split("\n", 1)[1])
+            self.assertEqual(self.on.scene().dump(), self.sized(alt()).dump().split("\n", 1)[1])
 
 
 class InTheWayTest(DeskCase):
@@ -165,6 +166,8 @@ class InTheWayTest(DeskCase):
 
 
 class ReplaceTest(DeskCase):
+    whole = True
+
     def test_the_show_is_written_over_what_was_there(self):
         desk = self.desk(show="Tour", lacks=[f"{ROOT}scene/050"])
         desk.hold("scene/000", "Soundcheck")
@@ -237,8 +240,7 @@ class WaitsTest(DeskCase):
         def waiting(seconds):
             if any(addr == "/-action/gocue" for addr, _ in desk.received[-1:]):
                 waits.append(seconds)
-        self.assertEqual(self.run_on(desk, "show-push", self.plan(**CLEAN), "--settle", "7.5",
-                                     waiting=waiting)[0], 0)
+        self.assertEqual(self.run_on(desk, "show-push", self.plan(**CLEAN), "--settle", "7.5", waiting=waiting)[0], 0)
         self.assertEqual(waits, [7.5] * 4)
 
     def test_a_load_waits_as_long_for_a_reply_as_the_rest(self):
@@ -262,8 +264,7 @@ class WaitsTest(DeskCase):
 
     def test_an_address_is_needed(self):
         rc, out, err = self.run_cli("show-push", self.plan(**CLEAN))
-        self.assertEqual((rc, out, err), (
-            1, "", "x32scene: no console IP: pass --ip or set X32SCENE_IP\n"))
+        self.assertEqual((rc, out, err), (1, "", "x32scene: no console IP: pass --ip or set X32SCENE_IP\n"))
 
 
 class SourcesTest(DeskCase):
@@ -272,8 +273,7 @@ class SourcesTest(DeskCase):
                  "twin": {"scene": "red.scn", "recall": ["Blue strip"]}}
         cues = [cue for cue in self.cues() if cue["from"] == "blue"]
         desk = self.desk()
-        rc, out, err = self.run_on(desk, "show-push", self.plan(
-            bands=bands, cues=cues, accept=["*"]))
+        rc, out, err = self.run_on(desk, "show-push", self.plan(bands=bands, cues=cues, accept=["*"]))
         self.assertEqual((rc, err), (0, ""))
         self.assertNotIn("\ntwin ", out)
         self.assertEqual([args[0] for addr, args in desk.sent if addr == "/-action/gocue"], [0, 2, 1, 2])
@@ -290,8 +290,8 @@ class SourcesTest(DeskCase):
         (self.dir / "pulls").mkdir()
         newer = blue()
         newer.get("/ch/09/eq/2").set_arg(2, "+7.50")
-        newer.save(str(self.dir / "pulls" / "blue 2026-01-02 030405.scn"))
-        desk = self.desk(base())
+        self.sized(newer).save(str(self.dir / "pulls" / "blue 2026-01-02 030405.scn"))
+        desk = self.desk(self.sized(base()))
         self.assertEqual(self.run_on(desk, "show-push", file)[0], 0)
         self.assertEqual(desk.held["snippet/001"].get("/ch/09/eq/2").args[2], "+7.50")
 

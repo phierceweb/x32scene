@@ -8,6 +8,7 @@ import re
 from dataclasses import dataclass
 
 from tests.edit_inputs import BASE, LINKS
+from x32scene.model import Line, Scene
 from x32scene.services import channelfx, groups, iem, routing_userpatch, transforms
 
 FIX = os.path.join(os.path.dirname(__file__), "fixtures")
@@ -118,6 +119,16 @@ def _damage_line(rnd, raw, kinds=DAMAGE):
 def damaged(rnd, lines, indices, count, kinds=DAMAGE):
     swaps = {i: _damage_line(rnd, lines[i], kinds) for i in rnd.sample(indices, min(count, len(indices)))}
     return [new for i, raw in enumerate(lines) for new in swaps.get(i, [raw])]
+
+
+_read = functools.lru_cache(maxsize=None)(Line.parse)
+
+
+def as_scene(text):
+    """``Scene.parse`` for the texts made here, each spelling of a line read once and copied."""
+    ended = text.endswith("\n")
+    lines = map(_read, text[:-1 if ended else None].split("\n"))
+    return Scene([Line(ln.raw, ln.path, list(ln.args)) for ln in lines], ended)
 
 
 def scene_lines(rnd, call):

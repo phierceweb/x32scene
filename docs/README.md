@@ -9,7 +9,7 @@
 | [console-behavior.md](console-behavior.md) | What the desk actually does when it loads your file — name-from-filename, cosmetic re-normalization, the parse-abort failure mode, scoped recall, stereo-pair reconciliation, what a snippet recall writes, and the load-test loop |
 | [routing.md](routing.md) | The two-layer routing model — `OUT` vs `UOUT`, why the user matrices exist, resolving a channel to its jack, the record map, and the troubleshooting order |
 | [band-plan.md](band-plan.md) | The JSON plan `band-setup` applies — every section, the stage order, and the rules that decide whether a plan is accepted |
-| [show-plan.md](show-plan.md) | The JSON plan `show-setup` builds a night of several bands from — every key, which scene a band is built from, what stops a build, how to read its report, and running the night on the desk with `show-push`, `show-save` and `show-go` |
+| [show-plan.md](show-plan.md) | The JSON plan `show-setup` builds a night of several bands from — every key, which scene a band is built from, what stops a build, how to read its report, making one change in every band's scene with `show-edit`, and running the night on the desk with `show-push`, `show-save` and `show-go` |
 | [preflight-config.md](preflight-config.md) | The JSON expected-config `preflight` checks a scene against — every section, what each catches, and why an unknown key is a failure |
 | [stage-sidecar.md](stage-sidecar.md) | The stage sidecar — recording which jack, box, device and person each output feeds, what `preflight --stage` checks against it, and the limit: an operator's assertion, never a verified cable |
 

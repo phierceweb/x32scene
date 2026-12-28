@@ -20,7 +20,7 @@ from collections import Counter
 from unittest import mock
 
 from tests import setter_inputs_files, setter_inputs_look  # noqa: F401 - register their setters
-from tests.setter_inputs import SETTERS, Args, scene_lines
+from tests.setter_inputs import SETTERS, Args, as_scene, scene_lines
 from tests.test_line_write_guard import written_fields
 from tests.test_setters_generated import DRAFTED
 from x32scene import Scene
@@ -96,7 +96,7 @@ def run_order(name, seed, n):
     for _ in range(n):
         call = SETTERS[name](Args(rnd))
         lines, _ = scene_lines(rnd, call)
-        scene, error = Scene.parse("\n".join(lines)), None
+        scene, error = as_scene("\n".join(lines)), None
         own = [id(ln) for ln in scene.lines]
         with Recorder(scene) as rec:
             try:

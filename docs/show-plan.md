@@ -24,6 +24,7 @@ Start from [`config/example-show.json`](../config/example-show.json).
 - [What stops a build](#what-stops-a-build)
 - [What a build writes](#what-a-build-writes)
 - [Reading the report](#reading-the-report)
+- [One change in every band](#one-change-in-every-band)
 - [On the desk](#on-the-desk)
 - [Failure modes](#failure-modes)
 
@@ -54,7 +55,7 @@ ignored.
 | `cues` | list of `{name, from, filter, strips}` | the rows after row 1, in the desk's order |
 | `protect` | list of `{filter, strips}` | lines no row may carry: the engineer's own |
 | `accept` | list of patterns | lines a band may leave in another |
-| `pulls` | string | a folder of scenes pulled off the desk |
+| `pulls` | string | a folder of each band's newer scenes: saved off the desk by `show-save`, or changed by `show-edit` |
 
 `show`, `base`, `bands` and `cues` are required. Paths are relative to the plan's folder; an
 absolute path is used as it is.
@@ -131,13 +132,15 @@ For each band, and for `base`, the newest file in `pulls` named
     <key> YYYY-MM-DD HHMMSS.scn
 
 is used when there is one, and the plan's `scene` when there is not.
-[`show-save`](#show-save-a-band-after-its-soundcheck) writes them. The stamp in the name
-decides, not the file's date, and any other name in the folder is ignored. The report's
+[`show-save`](#show-save-a-band-after-its-soundcheck) writes one from the desk, and
+[`show-edit`](#one-change-in-every-band) one from the scene before it, with a change made. Nothing
+in the name tells the two apart. The stamp in it decides, not the file's date, and any other name
+in the folder is ignored. The report's
 `sources` lines name the file each one came from.
 
-So a scene edited on the computer is ignored while a pull of that band exists. To use it,
-save it into `pulls` under the band's key with a later stamp, or move that key's pulls out
-of the folder.
+So an edit to the plan's own `scene` file does nothing once `pulls` holds a file of that key.
+`show-edit` makes a change in the newest file and writes the next one. To go back to an older scene,
+move that key's newer files out of the folder.
 
 ## What stops a build
 
@@ -211,6 +214,119 @@ not written: headliner leaves lines in 1 band that nobody has accepted
 - The row it suggests names both sides of any pair the base links. A head amp follows the
   channels that read it, so one that none of the band's channels reads fits no row.
 
+## One change in every band
+
+    x32scene show-edit plan.json --edit "set-eq 5 2 --gain 3"
+
+A kick gain, a mix, a new input: a change meant for the whole night has to be made in the scene
+behind every band and in the base, or the next changeover takes it off again. `show-edit` makes it
+in all of them. It works on files alone, and nothing it does reaches the desk.
+
+The change is said one way a run:
+
+| Flags | What is done to each scene |
+|---|---|
+| `--from KEY` with `--bus N` or `--path GLOB`, each repeatable | lines copied out of the scene of a band, or of `base`, as [`transplant`](cli.md#carrying-between-scenes) copies them. A head amp goes by its socket, whichever channel reads it. Name both sides of a linked pair: with one changed, `show-push` can stop at the base |
+| `--edit "COMMAND …"`, repeatable, in the order typed | an edit command without its scene and output, in the words of [`snippet --edit`](cli.md#snippets-plans-and-shows). A pair linked in one band's scene and not in another's gets both sides there and one here |
+| `--band-plan FILE` | a [band plan](band-plan.md) applied as `band-setup` applies it: for what no edit command sets, such as a send's level, and for many settings at once. Without `title` |
+
+Each is made on the scene [the band is built from](#which-scene-a-band-is-built-from), and on the
+base, less the one named by `--from`. `--to KEY`, repeatable, names the scenes to change instead. A
+row cut from one of them takes the change to every band that recalls it.
+Every scene that changes is written as a new file, `pulls/<key> YYYY-MM-DD HHMMSS.scn`, which is
+that key's scene from then on. It is the old one with only the change's lines different. All of
+the files are written or none is, and a scene one of them refuses stops the run. `--dry-run`
+makes the change and prints the report, and writes nothing.
+
+This makes two faders the same for the opener and for the base:
+
+    x32scene show-edit plan.json --edit "set-fader 3 -6" --edit "set-fader 26 -12" --to base --to opener
+
+```
+base     made on  base.scn, the plan's own; from now on base is built from the file below
+                  edited 3
+                  edited 26
+         wrote    pulls/base 2026-05-01 120000.scn   2 lines
+  row 1 "Club base" brings 2, with the whole desk
+    ch 03 Snare Top   fader  -6.0 (was  -4.4)
+    ch 26 Vox 4       fader -12.0 (was  -6.7)
+
+opener   made on  opener.scn, the plan's own; from now on opener is built from the file below
+                  edited 3
+                  edited 26
+         wrote    pulls/opener 2026-05-01 120000.scn   2 lines
+  row 2 "Opener stage" brings 1
+    ch 03 Snare Top   fader -6.0 (was -4.5)
+  row 1 "Club base" brings 1, with the whole desk
+    ch 26 Vox 4   fader -12.0 (was  -6.7)
+
+nothing is on the desk yet
+  x32scene show-push plan.json               PA and monitors off: the whole night into the desk's memory
+  x32scene show-go plan.json BAND --reset    then, for each band: row 1 and its rows
+a show-save before that keeps the desk's old values as that band's scene
+the files show-setup wrote before this are out of date
+to take it back: move the files written above out of pulls
+```
+
+Under each scene are the lines the edit command printed, then its changed lines by what brings them
+to the desk:
+
+| The report says | Meaning |
+|---|---|
+| `row N "name" brings K` | a row of the band writes what the change set |
+| `row 1 "name" brings K, with the whole desk` | no row of the band writes the line, and the base has what the change set. For the base, every line |
+| `row N "name" is cut from X's scene and brings its value` | one of the band's rows writes the line, from another band's scene, which has another value |
+| `the engineer's own, in no row by design` | a [`protect`](#protect-and-accept) entry selects the line, so no row carries it. The desk gets the base's value: change the base too |
+| `in the file only: K lines no row of X carries` | nothing brings the change to the desk |
+
+A line counts as a snippet writes it: a fader and a mute are two. When the change alters which lines
+a band leaves in another, the [table](#reading-the-report) follows.
+
+Under `brings K`, a source is the input the channel then has on the desk. It can be another than the
+file's when the band has a patch of its own and no row carries that. A change of what a channel
+listens to also changes which head amp a row carries for it. The report tells the source, not the
+gain or the +48V.
+
+A change that adds to what [stops a build](#what-stops-a-build) is refused, exit 1, with nothing
+written: a line left in another band that was not left before, a pair split, a protected line
+carried. The report prints the rows and the `accept` patterns that settle it, as `show-setup` does.
+What was already unsettled is named and does not stop the change.
+
+**Then put it on the desk.** With the PA and the monitors off, `show-push plan.json` writes the
+night into the desk's memory again and puts the mix it found back, so the change is not on the desk
+yet. `show-go plan.json opener --reset` fires row 1 and the band's rows, and with them every line
+under `brings K`.
+
+**Do not run `show-save` in between.** It makes what is on the desk that band's newest scene, and a
+desk that lacks the change gives a scene that lacks it. For a line the band's own rows carry, all it
+prints is a count.
+
+To take a change back before any other command, move the files `show-edit` wrote out of
+`pulls`.
+
+### With a band up
+
+A push moves the whole mix, so it has to wait while a band plays or checks. The change can still be
+put on the desk for the band that is up. `OLD` and `NEW` are the two files the report names for it,
+`made on` and `wrote`:
+
+    x32scene snippet "OLD" "NEW" -o opener-change.snp
+    x32scene load opener-change.snp
+    x32scene show-save plan.json opener
+
+The first makes a snippet of the change alone, the second writes those lines onto the desk at once,
+heard as they land, and the third saves the band's slots with them and the desk as the band's newest
+scene.
+
+It reaches the slots of the cues cut from that band, and no others:
+
+- The base in the desk's memory stays as it was until a `show-push`. A line the report puts under row
+  1 is on the desk now, and goes when row 1 is fired.
+- The other bands' slots are still the old ones, so `show-go` may say the changed lines did not
+  land. Do the same for each when it is up.
+- A snippet cannot carry every line, a link between two strips for one. What it leaves out is not on
+  the desk, so the scene `show-save` then keeps does not have it either.
+
 ## On the desk
 
 `show-setup` writes files for X32-Edit to import. With a desk connected, that import also writes
@@ -225,7 +341,7 @@ when it is on.
     x32scene show-go plan.json headliner
 
 Each takes the desk's address from `--ip` or `X32SCENE_IP`. The first two need `"pulls"` in the
-plan, the folder the desk's own state is kept in.
+plan: a push keeps the mix it finds there, and a save the band's new scene.
 
 ### `show-push`: the night into the desk's memory
 
@@ -392,7 +508,7 @@ The whole plan is checked before any scene is opened, and a refusal names the en
 | `<key>'s scene FILE: …` | the file is not a full scene of the console, or is one `load` refuses |
 | `its filter selects no line of <key>'s scene` | the cue's categories and strips have nothing in common, such as `Send Matrix` on channels |
 | `<key>'s scene has PATH, which the base scene does not` | the base is from older firmware, or has lost a line |
-| `sources` names another scene than the plan does | a pull of that band is in `pulls`; the newest stamp wins |
+| `sources` names another scene than the plan does | `pulls` holds a file of that key, from `show-save` or `show-edit`; the newest stamp wins |
 | `the desk does not hold …` or `row 1 did not land`, with only the main faders named | the desk's *Safe Main Levels* preference is on: see [`show-push`](#show-push-the-night-into-the-desks-memory) |
 | `the desk did not save snippet slot …`, or `scene slot 0` | the cue's name, or the base's, has a letter past ASCII, such as `é`: respell it in the plan |
 | `scene slot 0 keeps … safe, which its recall skips` | the desk's slot had safes of its own, which a save keeps: delete the slot on the desk and push again |

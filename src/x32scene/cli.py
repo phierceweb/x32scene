@@ -32,6 +32,7 @@ from ._cli_night import run_show_setup
 from ._cli_strips import STRIP_COMMANDS, run_strips
 from ._cli_preflight import run_preflight
 from ._cli_show import run_show
+from ._cli_show_edit import run_show_edit
 from ._cli_show_desk import run_show_go, run_show_push, run_show_save
 from ._cli_presets import run_presets_diff
 from ._parsers import DESCRIPTION, _build_parser
@@ -178,6 +179,8 @@ def _run(argv: list[str] | None = None) -> int:
         return run_show(args)
     if args.cmd == "show-setup":
         return run_show_setup(args)
+    if args.cmd == "show-edit":
+        return run_show_edit(args)
     if args.cmd == "show-push":
         return run_show_push(args)
     if args.cmd == "show-save":

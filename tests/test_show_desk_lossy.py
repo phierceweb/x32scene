@@ -17,11 +17,11 @@ PUT_BACK = "the mix is not back as it was; this puts it back, before another sho
 
 
 def link(rnd: random.Random, night: Night, *kinds: str, reads: int) -> tuple[str, dict]:
-    """(a name for it, what makes a link lose one message in 500 each way, or go dead, for a
+    """(a name for it, what makes a link lose one message in 200 each way, or go dead, for a
     moment or for good, at a message of one of ``kinds``, which it hears ``reads`` of to read)."""
     kind = rnd.choice(("any", "/node", *kinds))
     if kind == "any":
-        return "loses some", {"loses": 0.002}
+        return "loses some", {"loses": 0.005}
     rows = len(night.plan["cues"]) + 1
     at = rnd.randint(1, {"/node": reads, "/": 200, "/-show/": 9 * rows}.get(kind, rows))
     left, seen = rnd.choice((1, 2, 12, math.inf)), 0
@@ -58,7 +58,7 @@ class LossyPushTest(LossyCase):
     def pushed(self, seed: str) -> None:
         rnd = random.Random(seed)
         night, plan = self.a_plan(seed)
-        what, lossy = link(rnd, night, "/", "/save", "/-action/gocue", "/-show/", reads=20_000)
+        what, lossy = link(rnd, night, "/", "/save", "/-action/gocue", "/-show/", reads=8000)
         at = self.found(night, seed, busy=BUSY, **lossy)
         mix = body(at.scene())
         rc, out, err = self.told(at, plan, "show-push", timeout=QUICK)
@@ -90,7 +90,7 @@ class LossyBandTest(LossyCase):
             seed = f"go-{n}"
             rnd = random.Random(seed)
             night, plan = self.a_plan(seed)
-            what, lossy = link(rnd, night, "/-action/gocue", reads=4300)
+            what, lossy = link(rnd, night, "/-action/gocue", reads=1700)
             at, key = self.ready(plan, kind=NightDesk, seed=seed, **lossy), rnd.choice(list(night.bands))
             self.by_hand(at, unlinked)
             want = fire(desk(at.scene()), night.rows_of()[key])
@@ -109,7 +109,7 @@ class LossyBandTest(LossyCase):
             seed = f"save-{n}"
             rnd = random.Random(seed)
             night, plan = self.a_plan(seed)
-            what, lossy = link(rnd, night, "/save", "/-show/", reads=4300)
+            what, lossy = link(rnd, night, "/save", "/-show/", reads=1700)
             at = self.ready(plan, kind=NightDesk, seed=seed, busy=BUSY, **lossy)
             key = rnd.choice(night.plan["cues"])["from"]
             mix = body(at.scene())

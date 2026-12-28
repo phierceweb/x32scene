@@ -3,6 +3,21 @@
 All notable changes to this project are documented here.
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versioning: [SemVer](https://semver.org/).
 
+## [0.21.0] — 2026-12-28
+
+### Added
+- `show-edit PLAN` makes one change in the scene behind every band of a show plan and in its
+  base: lines copied from one band (`--from` with `--bus` or `--path`), edit commands (`--edit`)
+  or a band plan (`--band-plan`). Each changed scene is written as that key's newest file in the
+  plan's `pulls`, and the report says which row brings each changed line to the desk, or that
+  none does. It exits 1 with nothing written when a scene refuses the change or the change adds
+  something `show-setup` stops at. `--to` names the scenes, `--dry-run` writes nothing.
+- Library: `orchestrators.show_change`, the change behind it.
+
+### Changed
+- `show-setup` and its `night.md`, `show-push`, `show-save` and `show-go` name the sources of a
+  changed user-in slot (`AES50-B input 41`), which they told by the file's numbers.
+
 ## [0.20.0] — 2026-12-25
 
 ### Added
@@ -874,6 +889,8 @@ First release.
 - `docs/capabilities.md`, `format.md`, `console-behavior.md` (including how a file reaches
   the desk and what the desk snaps or rejects), `routing.md`, `stage-sidecar.md`.
 
+[0.21.0]: https://github.com/phierceweb/x32scene/compare/v0.20.0...v0.21.0
+[0.20.0]: https://github.com/phierceweb/x32scene/compare/v0.19.0...v0.20.0
 [0.19.0]: https://github.com/phierceweb/x32scene/compare/v0.18.0...v0.19.0
 [0.18.0]: https://github.com/phierceweb/x32scene/compare/v0.17.0...v0.18.0
 [0.17.0]: https://github.com/phierceweb/x32scene/compare/v0.16.0...v0.17.0

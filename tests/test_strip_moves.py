@@ -12,6 +12,7 @@ from x32scene.services.groups import set_dca, set_mute_group
 from x32scene.services.headamp import set_channel_headamp
 from x32scene.services.iem import set_iem_send, set_send_tap
 from x32scene.services.routing_edit import set_input
+from x32scene.services.routing_userpatch import set_user_in
 from x32scene.services.strip_moves import mix_names, strip_moves
 from x32scene.services.transforms import rename_strip, set_fader, set_mute
 
@@ -90,6 +91,21 @@ class StripTest(unittest.TestCase):
                          {"ch 09 Floor 1": [("source", "Local input 3", "Local input 9")]})
         self.assertEqual(told(lambda s: rename_strip(s, 9, "Tom")),
                          {"ch 09 Tom": [("name", '"Tom"', '"Floor 1"')]})
+
+    def test_a_user_in_slot_goes_by_its_sources(self):
+        self.assertEqual(told(lambda s: set_user_in(s, 5, "off"), lambda s: set_user_in(s, 29, "aux 2"),
+                              lambda s: set_user_in(s, 30, "aes50-b 41")),
+                         {"routing": [("user-in slot 5", "OFF", "Local input 5"),
+                                      ("user-in slot 29", "Aux In 2", "OFF"),
+                                      ("user-in slot 30", "AES50-B input 41", "USB Card (DAW) 32")]})
+
+    def test_other_numbers_and_a_slot_that_holds_none_are_told_as_they_stand(self):
+        self.assertEqual(told(lambda s: s.get("/config/userrout/out").set_arg(4, "54"),
+                              lambda s: s.get("/ch/09/config").set_arg(1, "12")),
+                         {"ch 09 Floor 1": [("icon", "12", "8")], "routing": [("user-out slot 5", "54", "5")]})
+        slots = base().get("/config/userrout/in").raw
+        (moved,) = strip_moves(base(), [Change("/config/userrout/in", slots.replace(" 5 ", " AN5 ", 1), slots)])
+        self.assertEqual([(m.what, m.value, m.was) for m in moved.moves], [("user-in slot 5", "Local input 5", "AN5")])
 
     def test_a_head_amp_no_channel_reads(self):
         self.assertEqual(told(lambda s: s.get("/headamp/050").set_arg(0, "+11.0")),

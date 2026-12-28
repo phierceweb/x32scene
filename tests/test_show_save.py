@@ -4,7 +4,7 @@ newest scene."""
 import unittest
 
 from tests.desk_case import DeskCase
-from tests.night_bands import BLUE_LEAVES, PLAN, RED_LEAVES, alt, base, blue
+from tests.night_bands import BLUE_LEAVES, PLAN, RED_LEAVES, base, blue
 from tests.show_desk import ROOT
 from x32scene import Scene
 from x32scene.services.channelfx import set_eq_band
@@ -287,7 +287,7 @@ class RefusedTest(SaveCase):
                 ({"bands": bands, "accept": ["*"]}, "twin", "no cue is cut from twin: its rows are blue and "
                                                             "red's, and are saved as theirs")):
             with self.subTest(why):
-                desk = self.desk(alt())
+                desk = self.desk()
                 rc, out, err = self.run_on(desk, "show-save", self.plan(**CLEAN | keys), band)
                 self.assertEqual((rc, out, desk.received), (1, "", []))
                 self.assertIn(why, err)

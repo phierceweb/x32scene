@@ -149,6 +149,7 @@ band's own scene, and the cues with the filter each is cut by; these work from i
 | Command | Does |
 |---|---|
 | `show-setup PLAN -o DIR` | cuts each band's cues from its own scene and writes the show X32-Edit imports, each band's finished state as a scene, and a page for the desk. Nothing is written while one band would leave a line in another that the plan does not accept, a cue splits a pair the base links, or a cue carries a line the plan protects: the report says which, strip by strip, with the filter that would carry it |
+| `show-edit PLAN` | makes one change in the scene behind every band and in the base: lines copied from one band, edit commands, or a band plan. Each scene is written as a new file, and the report says which row brings each changed line to the desk, or that none does |
 | `show-push PLAN` | puts that show into the desk's own scene, snippet and cue slots, fires every row and reads the whole desk after each to prove it, then puts the mix back as it was |
 | `show-save PLAN BAND` | after a soundcheck, saves the band's slots from the desk and the whole desk as that band's newest scene, and tells what the desk holds that its rows would not bring back |
 | `show-go PLAN BAND` | fires the band's rows, reads the desk back, and names what did not land, what another band left and what was moved by hand |

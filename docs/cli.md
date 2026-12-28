@@ -3,7 +3,7 @@
 Every command, flag and environment variable. `x32scene <command> --help` prints the same
 for one command. Edit commands always write a new file with `-o`: writing over an input is
 refused outright, and an OUT that already exists is refused unless you pass `--force`. Every
-writing command takes that flag, and `show-build` and `show-setup` apply the same rule to each
+command with `-o` takes that flag, and `show-build` and `show-setup` apply the same rule to each
 file they put in `-o DIR`, writing them all or none. A file named by `-o OUT`, `band-setup --snippet`,
 `watch --snippet` or `preflight --regenerate` is checked before any input is read: a name
 that is a directory, or sits in no directory or in one that cannot be written, exits 1 with
@@ -163,6 +163,7 @@ channel strips.
 | `band-setup TEMPLATE PLAN -o OUT` | apply a JSON plan ([band-plan.md](band-plan.md)), verify, save; exit 2 with nothing written on a plan error (a plan that is not a JSON object included). Prints the line and path count, each plan `record` track as `set-record` prints it (the other destinations its user-out slot feeds included), then every changed path grouped by strip as `diff --by-strip` does, a send the plan wrote only because the console mirrors a stereo-linked pair marked `(mirrored)`; a channel `preset` whose stereo-linked partner the plan does not give the same preset and scopes is named, as `apply-preset` names it. A template value that printout cannot read, such as a user-patch or source slot that is no number and that the plan itself does not read, exits 1 with nothing written | `--snippet OUT.snp` (the plan's delta against TEMPLATE, left unwritten and said so when the plan changes nothing a snippet can carry, an existing one that `--force` named removed rather than left stale; exit 1 with neither file written when it names OUT or an input, already exists without `--force`, or its file stem, the snippet's name, holds a double quote, a line feed or a carriage return; a stem longer than 16 characters is written with a warning on stderr; OUT and the snippet are written all or nothing, and a file that appears at either path while the plan builds is neither replaced nor removed: exit 1 when it is OUT or a snippet the plan writes), `--force` |
 | `show-build -o DIR --name NAME` | a `.shw` index with companions | `--scene FILE` (repeatable), `--snippet FILE` (repeatable), `--cue "1 Opener scene=0 snippet=1 skip"` (repeatable) |
 | `show-setup PLAN -o DIR` | a night of several bands on one desk, from a JSON [show plan](show-plan.md): the show (`<show>.shw`, the base scene as row 1, a snippet for each cue), `<band>.state.scn` for each band (the desk once row 1 and its rows have fired, a scene `load` takes) and `night.md`, the page for the desk. Prints which file each scene came from, the rows, and what each band's rows leave in each other band, strip by strip, with the filter that would carry it and the `accept` patterns that would allow it. Exit 1 with nothing written when a band leaves a line nobody has accepted, a row splits a pair the base links, or a row carries a line the plan protects; and for a plan or a scene it refuses. Files in DIR named as the show's that this build did not write are listed, never removed | |
+| `show-edit PLAN` | one change made in the scene behind every band of a [show plan](show-plan.md) and in its base, each written as that key's newest file in the plan's `pulls`: no `-o`, nothing is overwritten, and nothing reaches the desk. Prints per scene the changed lines by what brings them to the desk: a row, row 1, a row cut from another band's scene, or nothing; then the commands that put the change on the desk ([One change in every band](show-plan.md#one-change-in-every-band)). Exit 1 with nothing written when one scene refuses the change, when the change adds something `show-setup` stops at, and for a plan without `pulls` | the change, one way a run: `--from KEY` (copy from this band's scene, or `base`) with `--bus N` or `--path GLOB` (each repeatable) as `transplant` takes them; `--edit "COMMAND …"` (repeatable, in the order typed) as `snippet --edit` takes them, less `set-bus-link`, `move-inputs`, `swap-strips`, `move-strip` and `reorder-strips`; or `--band-plan FILE`, a [band plan](band-plan.md) without `title`. `--to KEY` (repeatable: change only these scenes), `--dry-run` (make the change and print the report, write nothing) |
 
 ## Checks
 
@@ -229,12 +230,11 @@ desk answers; and it gives up on the memory slots as `pull` does, once 8 in a ro
 unanswered and the last slot that answered stays silent too.
 
 Exit codes: 0 on success, 1 when a check fails (`audit`, `preflight`, a drifted or
-unreadable preset in `presets-diff`), 2 when a band plan or a desk read fails with nothing written
-(for `watch`, the start pull; for `load`, `show-push`, `show-save` and `show-go`, also a desk that
-stops answering later, said so), 130 when Ctrl-C ends one of those four; any other input error
-prints one line and exits 1. A file that
-is not UTF-8 is refused as not a console text file (or, for a JSON document, not a JSON
-document), naming it.
+unreadable preset in `presets-diff`), 2 when `band-setup` cannot apply its plan or a desk read fails,
+with nothing written (for `watch`, the start pull; for `load`, `show-push`, `show-save` and `show-go`, also a desk that
+stops answering later, said so), 130 when Ctrl-C ends one of those four; most other input
+errors print one line and exit 1. A file that is not UTF-8 is refused as not a console text file
+(or, for a JSON document, not a JSON document), naming it.
 
 ## Loading onto the desk
 

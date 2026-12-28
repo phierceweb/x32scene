@@ -117,7 +117,8 @@ refuses to write if the result strays outside the paths the plan named. `show-se
 plan for several bands on one desk, where changing over by snippets leaves behind whatever the
 next band's snippets do not write. It cuts each band's snippets from that band's own scene,
 lists strip by strip what each band would leave in the others, and writes the show once
-nothing is left that the plan has not accepted. `show-build` writes a show index with cues and
+nothing is left that the plan has not accepted. `show-edit` makes one change in every band's
+scene and says which row brings it to the desk. `show-build` writes a show index with cues and
 its companion files in the shape X32-Edit imports.
 
 **Checks.** `preflight` compares a scene against a documented rig — outputs, monitor
@@ -190,6 +191,7 @@ x32scene snippet a.scn -o guest.snp --filter "Send 9-12" --strips ch,auxin,fxrtn
 x32scene band-setup template.scn plan.json -o out.scn [--snippet out.snp]
 x32scene show-build -o DIR --name Night --scene a.scn --snippet x.snp --cue "1 Opener scene=0"
 x32scene show-setup plan.json -o DIR                       # several bands on one desk, checked for what each leaves in the others
+x32scene show-edit plan.json --edit "set-fader 3 -6"        # one change in every band's scene and the base
 x32scene preflight scene.scn --config rig.json [--stage stage.json] | --regenerate rig.json
 x32scene pull reference.scn -o live.scn | live-diff scene.scn | desk | meters   # --ip or X32SCENE_IP
 x32scene watch reference.scn [--seconds N] [--snippet rehearsal.snp]         # a timestamped change log
@@ -199,7 +201,7 @@ x32scene show-save plan.json opener                                          # a
 x32scene show-go plan.json headliner                                         # a band's rows fired, and whether each landed
 ```
 
-The block above is a summary; all 68 commands, every flag and every environment variable
+The block above is a summary; all 69 commands, every flag and every environment variable
 are in [docs/cli.md](https://github.com/phierceweb/x32scene/blob/main/docs/cli.md). Example
 inputs: [`config/example-preflight.json`](https://github.com/phierceweb/x32scene/blob/main/config/example-preflight.json),
 [`config/example-plan.json`](https://github.com/phierceweb/x32scene/blob/main/config/example-plan.json),
@@ -257,7 +259,7 @@ index, maintained beside the docs.
 - [console-behavior.md](https://github.com/phierceweb/x32scene/blob/main/docs/console-behavior.md) — what the desk does when it loads a file, and how a file reaches the desk
 - [routing.md](https://github.com/phierceweb/x32scene/blob/main/docs/routing.md) — the two-layer routing model, resolving a channel to its jack, the record map
 - [band-plan.md](https://github.com/phierceweb/x32scene/blob/main/docs/band-plan.md) — the JSON plan `band-setup` applies: every section, the stage order, and what a plan may not do
-- [show-plan.md](https://github.com/phierceweb/x32scene/blob/main/docs/show-plan.md) — the JSON plan `show-setup` builds a night of several bands from, how to read its report, and running the night on the desk
+- [show-plan.md](https://github.com/phierceweb/x32scene/blob/main/docs/show-plan.md) — the JSON plan `show-setup` builds a night of several bands from, how to read its report, making one change in every band's scene, and running the night on the desk
 - [preflight-config.md](https://github.com/phierceweb/x32scene/blob/main/docs/preflight-config.md) — the JSON expected-config `preflight` checks against: every section and what each catches
 - [stage-sidecar.md](https://github.com/phierceweb/x32scene/blob/main/docs/stage-sidecar.md) — recording which jack and which person each output feeds, and what `preflight` checks against it
 

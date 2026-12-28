@@ -27,7 +27,7 @@ signatures; they are the reference, and they do not go stale.
 | Model | `from x32scene import Scene, Line` | parse, address, edit and dump a file |
 | Tables | `x32scene.tables`, `x32scene.tables_fx`, `x32scene.tables_steps`, `x32scene.tables_routing` | the console's enumerations and token formats; the tokens each `/config/routing` block accepts (`routing_vocab(key, block)`, re-exported by `tables`); the steps the desk keeps a channel's gate, compressor, EQ and low-cut values on (`nearest_step(path, args, i)`) |
 | Services | `x32scene.services.<name>` | one concern each: transforms, routing, presets, fx, iem, diff, snippets, preflight, osc … |
-| Orchestrators | `x32scene.orchestrators.<name>` | multi-step workflows: `band_swap` (plan → apply → verify → save), and a night of several bands on one desk in `show_night`, `show_desk` and `show_band` |
+| Orchestrators | `x32scene.orchestrators.<name>` | multi-step workflows: `band_swap` (plan → apply → verify → save), and a night of several bands on one desk in `show_night`, `show_change`, `show_desk` and `show_band` |
 
 Import from the layer you need. `x32scene.cli` and the `_views*` modules are the CLI's own
 presentation and exception boundary — do not import them; they print and raise for a
@@ -173,6 +173,24 @@ night.blocking                             # what stops a build, a clause each
 night.left["opener", "headliner"].lines    # what the first leaves in the second: {path: its Row}
 night.bands["headliner"].reference         # the desk once that band's rows are fired
 night.files()                              # {file name: text}: the show and each band's state
+```
+
+`show_change.change(night, keys, step)` makes one change in the scenes behind that night and builds
+it again, and writes nothing. `step(key, source)` is given a copy of each scene as `source.scene`
+and returns the changed scene with a list of what to tell of it:
+
+```python
+from x32scene.orchestrators.show_change import change, keys
+from x32scene.services.transforms import set_fader
+
+def step(key, source):
+    set_fader(source.scene, 6, -9.0)
+    return source.scene, []
+
+edited = change(night, keys(night), step)
+edited.added.blocking                      # what the change adds that stops a build
+edited.targets[1].lands.rows               # {row: the changed lines it brings to the desk}
+edited.targets[1].lands.nowhere            # lines nothing brings there
 ```
 
 `show_desk.Push(night, desk, tell)` puts that night onto a `DeskShow`: `look()` reads what the
