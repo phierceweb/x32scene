@@ -46,11 +46,13 @@ class PutBackTest(DeskCase):
         desk = self.desk(snap={line: alt().get(line).raw})
         out = self.push(desk)
         self.assertEqual(desk.sent, [])
-        self.assertIn(f"""\
+        self.assertIn("""\
 base.scn is not on the desk as it is in the file:
-pass 1: 209 line(s) written
+pass 1: 201 line(s) written
 pass 2: 1 line(s) written
 pass 3: 1 line(s) written
+""", out)
+        self.assertIn(f"""\
 1 path(s) the desk answers with another value after 3 pass(es):
   {line}
     - {base().get(line).raw}
@@ -58,7 +60,7 @@ pass 3: 1 line(s) written
 """, out)
         self.assertTrue(out.endswith("""\
 stopped   the desk does not hold base.scn
-found     the mix is back as it was (208 lines)
+found     the mix is back as it was (200 lines)
 the show on the desk is not finished: run show-push again
 """), out[-300:])
 
@@ -105,7 +107,7 @@ row 3     Blue strip: 2 lines off
             ch 30 Click     in Guitar 2 L -20.0 (the show  -9.3)   in Guitar 2 tap POST (the show PRE)
 """, out)
         self.assertIn("\nrow 2     Blue sends landed\nrow 4     Red strips landed\n", out)
-        self.assertTrue(out.endswith(f"{FOUND} (212 lines)\n"
+        self.assertTrue(out.endswith(f"{FOUND} (204 lines)\n"
                                      "the show is on the desk; row 3 did not land\n"), out[-300:])
 
     def test_row_1_that_does_not_land(self):

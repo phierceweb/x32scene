@@ -34,7 +34,7 @@ class ShowEditCase(SetupCase):
         self.assertEqual({p: after.get(p) for p in before}, before)
         new = [p for p in after if p not in before]
         for path in new:
-            self.assertRegex(str(path), rf"^{re.escape(str(self.dir / 'pulls'))}/\S+ {STAMP.pattern}\.scn$")
+            self.assertRegex(str(path), rf"^{re.escape(str(self.dir / 'pulls'))}/\S+ {STAMP.pattern} edit\.scn$")
         self.assertEqual(len({p.name.split(" ")[0] for p in new}), len(new))
         return rc, STAMP.sub("<now>", out.replace(f"{self.dir}/", "")), {p.name.split(" ")[0]: p for p in new}
 

@@ -316,9 +316,8 @@ A root write sets the node whatever the desk's safes say: with a channel safed
 [Safe Main Levels](#scene-recall-is-scoped-and-channels-can-be-safed) are the exception. Safes
 govern recall, so a load through root writes ignores them, and so would ignore a scene header's
 own safes and a snippet's masks: `load` refuses such a file rather than write what a recall
-skips. Head amps on a stagebox read back late: of a 1,146-line load, the dozen AES50 head amps
-were the lines still reading their old values 0.2 s after the write, and held the new ones by
-the next pass.
+skips. Of one 1,146-line load, the dozen AES50 head amps were the lines that still read their old
+values 0.2 s after the write, and held the new ones once the next pass had written them again.
 
 X32-Edit's Load pushes a file's lines from the computer. Loading the same file from a USB
 stick on the desk is the other route, through the desk's own recall and its header masks;
@@ -344,10 +343,15 @@ over OSC (observed on firmware 4.06). `x32scene desk` lists the occupied ones.
   filter, a scene's safes and whether it holds data. What a slot holds cannot be read back over
   OSC, so it is proven by recalling it and pulling the desk.
 - `/delete scene N` and `/delete snippet N` clear a slot.
-- `/-action/gocue N` fires cue slot N (observed).
-  The recall lands without the *Confirm Pop-Ups →
+- `/-action/gocue N` fires cue slot N (observed). It is not answered. `/-show/prepos/current`
+  then reads N, with *Show Control* on Cues. The recall lands without the *Confirm Pop-Ups →
   Scene Load* prompt, which X32-Edit's Go and the desk's own Mixer Cues Load wait for while
   `/-prefs/confirm_sceneload` is ON; that preference is writable over OSC.
+- The desk goes quiet for about 0.37 s now and then, once or twice a minute: it answers neither OSC
+  nor a ping, and what it is sent meanwhile is lost, not late (observed on a wired link, firmware
+  4.06). So `show-push` and `show-go` ask which cue was fired last around each fire, and send a fire
+  lost that way again. A read of the whole desk asks again for the lines lost, and takes up to a
+  second longer.
 - `/add cue` left slot 001 empty between the first and second cue added; writing the
   `/-show/showfile/cue/NNN/*` fields directly gives contiguous slots. A cue slot's `/node`
   reply has no hasdata field, unlike a scene, snippet or library slot: an empty one reads

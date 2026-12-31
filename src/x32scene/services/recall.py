@@ -7,7 +7,7 @@ A slot holds a combined line as one sub-path per field, so states are compared i
 from __future__ import annotations
 
 from ..model import Line, Scene
-from ..tables_steps import nearest_step
+from ..tables_steps import nearest_steps
 from .diff import Change
 from .draft import Draft
 from .load import holds
@@ -20,19 +20,28 @@ def written_lines(scene: Scene) -> dict[str, Line]:
             for sub in map(Line.parse, snippet_lines(ln))}
 
 
+def moved(was: Scene, now: Scene) -> list[Change]:
+    """The lines a snippet writes whose values are not the same in both."""
+    a, b = written_lines(was), written_lines(now)
+    return [Change(path, a[path].raw if path in a else None, b[path].raw if path in b else None)
+            for path in dict.fromkeys([*a, *b])
+            if path not in a or path not in b or a[path].args != b[path].args]
+
+
 def as_written(scene: Scene) -> dict[str, list[str]]:
     """The values of :func:`written_lines`."""
     return {path: ln.args for path, ln in written_lines(scene).items()}
 
 
-def _kept(path: str, args: list[str]) -> list[str]:
-    return [nearest_step(path, args, i) or arg for i, arg in enumerate(args)]
+def _kept(path: str, args: list[str]) -> list[tuple[str, ...]]:
+    return [nearest_steps(path, args, i) or (arg,) for i, arg in enumerate(args)]
 
 
 def same(path: str, a: list[str], b: list[str]) -> bool:
-    """Whether the desk ends with one value whichever of ``a`` and ``b`` is written to
+    """Whether the desk can end with one value whichever of ``a`` and ``b`` is written to
     ``path``: they are equal, or step to the same (``tables_steps``)."""
-    return a == b or _kept(path, a) == _kept(path, b)
+    return a == b or len(a) == len(b) and all(
+        not {*x}.isdisjoint(y) for x, y in zip(_kept(path, a), _kept(path, b), strict=True))
 
 
 def _place(state: Draft, ln: Line) -> bool:
@@ -72,3 +81,23 @@ def differs(want: Scene, desk: Scene) -> list[Change]:
     have = written_lines(desk)
     return [Change(path, ln.raw, have[path].raw if path in have else None)
             for path, ln in written_lines(want).items() if not holds(have.get(path), ln)]
+
+
+def untold(changes: list[Change], told: list[Change]) -> list[Change]:
+    """``changes``, lines as a snippet writes them, without each value that ``told``, whole lines,
+    has moving from and to the same."""
+    if not told:
+        return changes
+    was, now = (Scene([Line.parse(raw) for raw in side])
+                for side in zip(*((c.before, c.after) for c in told), strict=True))
+    known, out = {c.path: c for c in differs(was, now)}, []
+    for c in changes:
+        ln = Line.parse(c.before)
+        if c.path in known:
+            sides = [Line.parse(raw).args for raw in (known[c.path].before, known[c.path].after, c.after)]
+            for i, (a, b, value) in enumerate(zip(*sides, strict=True)):
+                if (a, b) == (ln.args[i], value):
+                    ln.set_arg(i, value)
+        if ln.args != Line.parse(c.after).args:
+            out.append(Change(c.path, ln.raw, c.after))
+    return out

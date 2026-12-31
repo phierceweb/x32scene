@@ -12,13 +12,14 @@ from dataclasses import dataclass, field
 
 from ..model import Line, Scene
 from .headers import scene_safes
-from .osc import X32_PORT, OscError, UdpTransport
+from .osc import X32_PORT, OscError, UdpTransport, node_line
 from .osc_pull import GIVE_UP, pull_all, pull_lines, pull_whole_scene
 from .show import Cue
 from .snippets import SnippetHeader
 
 _ROOT = "/-show/showfile/"
 _FILTER = ("eventtyp", "channels", "auxbuses", "maingrps")
+_CURRENT = "-show/prepos/current"   # the place in the cue list of the row fired last
 _ROW = ("numb", "name", "skip", "scene", "bit", "miditype", "midichan", "midipara1", "midipara2")
 _GAP = 0.05        # between two fields
 _READ_BACK = 0.5   # after a write, before the desk is asked: it can answer a save it is still at
@@ -156,9 +157,33 @@ class DeskShow:
                        for name, value in zip(_ROW, cues[slot].fields(), strict=True)))
 
     @over_the_link()
-    def fire(self, row: int) -> None:
-        """Recall ``row``, counted from 1 as the desk lists it, and give the desk ``settle``
-        seconds to take it up."""
+    def fire(self, row: int, sent: Callable[[], object] = lambda: None) -> None:
+        """Recall ``row``, counted from 1 as the desk lists it, again when a quiet desk lost it, and
+        wait ``settle`` seconds. ``sent`` is called once a fire has left. Raises OscError, nothing
+        fired, when the desk answers nothing."""
         with UdpTransport(self.ip, self.port) as link:
-            link.send("/-action/gocue", [row - 1])
+            before, _ = self._current(link)
+            if before is None:
+                raise OscError("the desk stopped answering")
+            for attempt in range(_TRIES):
+                link.drain()
+                link.send("/-action/gocue", [row - 1])
+                if not attempt:
+                    sent()
+                now, quiet = self._current(link)
+                if now is None or not quiet or now == row - 1 != before:
+                    break
         self.sleep(self.settle)
+
+    def _current(self, link: UdpTransport) -> tuple[int | None, bool]:
+        """The place of the row fired last, None from a desk that has gone, and whether the desk
+        left the question unanswered at first."""
+        quiet, until = False, time.monotonic() + max(self.answer, self.timeout)
+        while time.monotonic() < until:
+            link.send("/node", [_CURRENT])
+            reply = link.recv(self.timeout)
+            path, _, place = ((node_line(reply[1]) if reply else None) or "").partition(" ")
+            if path == f"/{_CURRENT}":
+                return int(place), quiet
+            quiet = True
+        return None, quiet

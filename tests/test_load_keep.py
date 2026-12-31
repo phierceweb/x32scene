@@ -9,7 +9,7 @@ import tempfile
 import unittest
 from unittest import mock
 
-from tests.load_desk import Desk, edited
+from tests.load_desk import ASKS, Desk, edited
 from x32scene.services import load as L
 from x32scene.cli import main
 from x32scene.model import Scene
@@ -155,7 +155,7 @@ class KeepServiceTest(unittest.TestCase):
         self.assertEqual((r.passes, r.moved), ([["/ch/01/eq/1"]], []))
         self.assertEqual((r.unanswered, r.ok), (["/bus/15/config"], False))
         desk = Desk(BASE)
-        desk.muted["/bus/15/config"] = 4     # the first read and the read-back after pass 1
+        desk.muted["/bus/15/config"] = 2 * ASKS     # the first read and the read-back after pass 1
         with desk:
             r = self.load(desk, changed(ch_01_eq_1=EQ), keep=Keep(globs=["/bus/15/*"]))
         self.assertEqual((r.passes, r.unanswered, r.ok), ([["/ch/01/eq/1"]], ["/bus/15/config"], False))

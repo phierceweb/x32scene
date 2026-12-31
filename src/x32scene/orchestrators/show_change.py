@@ -11,10 +11,10 @@ from pathlib import Path
 from ..model import Scene
 from ..services import changeover as C
 from ..services.diff import Change, diff
-from ..services.recall import written_lines
+from ..services.recall import moved, written_lines
 from ..services.strip_moves import told_alike
 from ._night_schema import BASE
-from .show_night import Left, Night, Source, build
+from .show_night import Left, Night, Source, build, source
 
 # a key and the scene behind it, a copy to edit, as (the scene changed, what to tell of it)
 Step = Callable[[str, Source], tuple[Scene, list[str]]]
@@ -61,10 +61,6 @@ def keys(night: Night) -> list[str]:
     return [BASE, *night.bands]
 
 
-def source(night: Night, key: str) -> Source:
-    return night.base if key == BASE else night.bands[key].source
-
-
 def change(before: Night, targets: Iterable[str], step: Step) -> Edited:
     """``step`` made on the scene of each of ``targets``, keys of ``before``. Raises what ``step``
     does, and ValueError when no night can be built of the scenes it leaves."""
@@ -106,10 +102,7 @@ def _rebuilt(night: Night, scenes: dict[str, Scene]) -> Night:
 
 def _target(before: Night, after: Night, key: str, scene: Scene, said: list[str], changed: bool) -> Target:
     src = source(before, key)
-    was, now = written_lines(src.scene), written_lines(scene)
-    changes = [Change(path, was[path].raw if path in was else None, now[path].raw if path in now else None)
-               for path in dict.fromkeys([*was, *now])
-               if path not in was or path not in now or was[path].args != now[path].args]
+    changes = moved(src.scene, scene)
     lands = Lands(base=changes) if key == BASE else _lands(after, key, scene, changes)
     return Target(key, src, scene, said, changed, changes, lands)
 

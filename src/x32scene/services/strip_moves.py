@@ -10,13 +10,14 @@ from dataclasses import dataclass, replace
 
 from ..model import Line, Scene, slot_number
 from ..tables import decode_source
+from .alike import comparable, owners
 from .channelfx import pair_linked
 from .describe import (
     Described, _headamp_owners, _names, _place, _rank, _value, describe, effect, strip_label,
 )
 from .diff import Change
 from .recall import same
-from .routing import resolve_in_slot
+from .routing import channel_headamp_index, resolve_in_slot
 from .snippets import field_of
 
 _SEND = re.compile(r"^/(?:(?:ch|auxin|fxrtn|bus)/\d\d|main/(?:st|m))/mix/(\d\d)$")
@@ -111,8 +112,9 @@ def _heard(change: Change) -> Move:
     return Move("in", "", value, was)
 
 
-def _moves(scene: Scene, d: Described, change: Change, on: Scene) -> list[Move]:
-    """``d`` by what it touches; a source of the after side is the input its slot has in ``on``."""
+def _moves(scene: Scene, d: Described, change: Change, on: Scene, held: Scene | None = None) -> list[Move]:
+    """``d`` by what it touches; a source is the input its slot has in ``on``, on the before side in
+    ``held`` or ``scene``."""
     if d.note in ("added", "removed"):
         sides = ("present", _ABSENT) if d.note == "added" else (_ABSENT, "present")
         return [Move(_thing(d), "", *sides)]
@@ -120,7 +122,7 @@ def _moves(scene: Scene, d: Described, change: Change, on: Scene) -> list[Move]:
     for name, was, value in d.fields:
         thing, field = _named(d, name)
         if thing != "in" or field:
-            out.append(Move(thing, field, _told(on, thing, value), _told(scene, thing, was)))
+            out.append(Move(thing, field, _told(on, thing, value), _told(held or scene, thing, was)))
         elif not out:
             out.append(_heard(change))
     if d.note:
@@ -208,26 +210,32 @@ def _by_mix(scene: Scene, told: dict[str, list[Move]]) -> list[StripMoves]:
     return out
 
 
-def strip_moves(scene: Scene, changes: Iterable[Change], desk: Scene | None = None) -> list[StripMoves]:
+def strip_moves(scene: Scene, changes: Iterable[Change], desk: Scene | None = None, *,
+                held: Scene | None = None, patched: Scene | None = None) -> list[StripMoves]:
     """``changes``, their lines in the form a snippet writes them, as what moved on each strip:
     strips in console order, then the console-wide sections. A change's after side is the
     value, its before side what that is held against; ``scene`` names strips and mixes and
     says which buses are linked. Given ``desk``, a source whose line it holds is the input that
-    slot has there."""
+    slot has there. Given ``held``, the desk the before sides are of, a source's is the input its slot
+    has there, and a head amp goes by the channel that reads it on ``patched`` or ``held``, else by number."""
     def on(change: Change) -> Scene:
         held = desk.get(change.path) if desk and change.after else None
         return desk if held and held.args == Line.parse(change.after).args else scene
 
-    owners = _headamp_owners(scene)
+    if held is None:
+        reads = _headamp_owners(scene)
+    else:
+        held, by = comparable(held, scene), comparable(patched or held, scene)
+        reads = {n: ch for n, ch in owners(scene, by).items() if channel_headamp_index(by, ch) is not None}
     own: dict[str, list[Move]] = {}
     sends: dict[str, dict[int, list[Move]]] = {}
     for change in changes:
-        d = _described(scene, change, owners)
+        d = _described(scene, change, reads)
         own.setdefault(d.group, [])
         if m := _SEND.match(change.path):
             sends.setdefault(d.group, {})[int(m[1])] = _moves(scene, d, change, scene)
         else:
-            own[d.group] += _moves(scene, d, change, on(change))
+            own[d.group] += _moves(scene, d, change, on(change), held)
     return _by_mix(scene, {
         group: own[group] + _mixes(scene, "/mtx" if group.startswith(("/bus/", "/main/"))
                                    else "/bus", sends.get(group, {}))

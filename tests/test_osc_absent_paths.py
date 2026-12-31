@@ -69,8 +69,8 @@ class AbsentPathsTest(unittest.TestCase):
             started = time.monotonic()
             with self.assertRaises(OscError) as cm:
                 pull_scene_like(REF, "127.0.0.1", port=desk.port, timeout=0.05)
-            self.assertLess(time.monotonic() - started, 0.05 * (3 * 2 + 2) + 0.3)
-            self.assertEqual(desk.received, ["/node"] * 3 * 2 + ["/node", "/xinfo"])
+            self.assertLess(time.monotonic() - started, 0.05 * (1 + 3 * 2 + 2) + 0.3)
+            self.assertEqual(desk.received, ["/node"] * (len(PATHS) + 3 * 2) + ["/node", "/xinfo"])
         self.assertIn("desk off or unreachable", str(cm.exception))
 
     def test_a_device_answering_xinfo_but_no_node_fails_fast(self):
@@ -78,8 +78,8 @@ class AbsentPathsTest(unittest.TestCase):
             started = time.monotonic()
             with self.assertRaises(OscError) as cm:
                 pull_scene_like(REF, "127.0.0.1", port=desk.port, timeout=0.05)
-            self.assertLess(time.monotonic() - started, 0.05 * (3 * 2 + 2) + 0.3)
-            self.assertEqual(desk.received, ["/node"] * 3 * 2 + ["/node", "/xinfo"])
+            self.assertLess(time.monotonic() - started, 0.05 * (1 + 3 * 2 + 2) + 0.3)
+            self.assertEqual(desk.received, ["/node"] * (len(PATHS) + 3 * 2) + ["/node", "/xinfo"])
         self.assertIn("answers /xinfo but no /node", str(cm.exception))
 
 

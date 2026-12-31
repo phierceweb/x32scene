@@ -5,6 +5,7 @@ import unittest
 from fnmatch import fnmatchcase
 
 from tests.night_bands import alt, base, blue, red
+from tests.night_inputs import desk, off
 from x32scene import Scene
 from x32scene.services.changeover import (accept_patterns, carrier, cut, leaves, moved,
                                           not_carried, protected, reference, split_pairs, writes)
@@ -107,10 +108,9 @@ class LeavesTest(unittest.TestCase):
                     state = base()
                     for fired in [*rows, *into]:
                         apply_snippet(state, fired.slice.scene)
-                    want = as_written(reference(base(), into))
-                    off = {p for p, v in as_written(state).items() if v != want[p]}
-                    self.assertEqual(set(leaves(base(), rows, into).lines), off)
-                    self.assertTrue(off)
+                    left = off(desk(state), desk(reference(base(), into)))
+                    self.assertEqual(set(leaves(base(), rows, into).lines), left)
+                    self.assertTrue(left)
 
     def test_a_band_whose_last_row_puts_the_base_back_leaves_nothing_there(self):
         loud = row(2, "Loud", ["Send 1-8"], ["ch5"], "blue", blue())

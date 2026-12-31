@@ -2,7 +2,7 @@
 import socket
 import unittest
 
-from tests.load_desk import BASE, GAIN_UP, MIX_DOWN, Desk, edited
+from tests.load_desk import ASKS, BASE, GAIN_UP, MIX_DOWN, Desk, edited
 from x32scene.model import Scene
 from x32scene.services import osc as O
 from x32scene.services.load import load_scene
@@ -75,8 +75,8 @@ class LoadServiceTest(unittest.TestCase):
         self.assertEqual(gap2, 2 * gap1)
 
     def test_a_reply_lost_on_the_read_back_is_asked_again_next_pass(self):
-        # two lost replies: the read-back asks twice per pass, so the path carries over
-        with Desk(mute_after_write=2) as desk:
+        # every reply of one read-back lost, so the path carries over
+        with Desk(mute_after_write=ASKS) as desk:
             r = self.load(desk, edited(ch_01_mix_01=MIX_DOWN))
         self.assertEqual(r.passes, [["/ch/01/mix/01"], ["/ch/01/mix/01"]])
         self.assertEqual((r.ok, r.unanswered), (True, []))

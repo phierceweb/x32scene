@@ -57,7 +57,8 @@ file is loaded on the console by you.
 The live layer: `pull` captures the running desk as a scene file so every command works
 on the live console, `desk` reports its identity, status and memory slots, `meters`
 reports levels, `watch` logs every change made on the desk as it happens, and `load` puts
-a scene or snippet onto the desk and reads it back until the desk holds it. For several
+a scene or snippet onto the desk and reads it back until the desk holds it. `live` makes an
+edit on the running desk, and `undo` puts back what the last `live` or `load` wrote. For several
 bands on one desk, `show-push` puts the night into the desk's own scene, snippet and cue
 slots and fires every row to prove it, `show-save` saves a band's slots after its soundcheck,
 and `show-go` changes over to a band and says what landed.
@@ -118,7 +119,8 @@ plan for several bands on one desk, where changing over by snippets leaves behin
 next band's snippets do not write. It cuts each band's snippets from that band's own scene,
 lists strip by strip what each band would leave in the others, and writes the show once
 nothing is left that the plan has not accepted. `show-edit` makes one change in every band's
-scene and says which row brings it to the desk. `show-build` writes a show index with cues and
+scene and says which row brings it to the desk; with `--up`, the band that is on the desk
+gets it at once, and the others at their next `show-go`. `show-build` writes a show index with cues and
 its companion files in the shape X32-Edit imports.
 
 **Checks.** `preflight` compares a scene against a documented rig — outputs, monitor
@@ -140,9 +142,11 @@ and its load-test loop before trusting a generated file at a gig.
 
 ## Scope
 
-- Files, a view of the running desk, and four commands that write to it: `load` puts a
-  file's lines on the desk, `show-push` puts a night into its show memory, `show-save` saves
-  a band's slots, and `show-go` fires a band's rows. Each reads the desk back and names what
+- Files, a view of the running desk, and seven commands that write to it: `load` puts a
+  file's lines on the desk, `live` makes an edit on it, `undo` puts back what the last `live`
+  or `load` wrote, `show-push` puts a night into its show memory, `show-save` saves
+  a band's slots, `show-go` fires a band's rows, and `show-edit --up` makes a change on the
+  mix of the band that is on the desk. Each reads the desk back and names what
   did not take. No other command writes to the console.
 - Round-trip and diff prove that only the intended values in a file changed; the console is
   the only proof it is semantically correct.
@@ -172,6 +176,8 @@ Releases are tagged; `main` is the development line. Release notes:
 
 ## Commands
 
+On files:
+
 ```bash
 x32scene info | inputs | ports | buses | iem | iem-matrix | record-map | fx | dca | console | report   scene.scn
 x32scene header FILE                       # a file's header decoded
@@ -193,15 +199,24 @@ x32scene show-build -o DIR --name Night --scene a.scn --snippet x.snp --cue "1 O
 x32scene show-setup plan.json -o DIR                       # several bands on one desk, checked for what each leaves in the others
 x32scene show-edit plan.json --edit "set-fader 3 -6"        # one change in every band's scene and the base
 x32scene preflight scene.scn --config rig.json [--stage stage.json] | --regenerate rig.json
-x32scene pull reference.scn -o live.scn | live-diff scene.scn | desk | meters   # --ip or X32SCENE_IP
+```
+
+On the running desk:
+
+```bash
+x32scene pull -o live.scn | live-diff scene.scn | desk | meters             # --ip or X32SCENE_IP
+x32scene fx | iem | ports | preflight | … --desk                            # a read command on the running desk
 x32scene watch reference.scn [--seconds N] [--snippet rehearsal.snp]         # a timestamped change log
 x32scene load scene.scn | delta.snp [--passes N]                             # onto the desk, read back until it holds
+x32scene live "set-fader 5 -3" "set-eq 5 2 --gain 2" [--dry-run]              # the edit commands on the running desk
+x32scene undo                                                                # what the last live or load wrote, put back
 x32scene show-push plan.json                                                 # a night into the desk's show memory, every row fired to prove it
 x32scene show-save plan.json opener                                          # a band's slots saved from the desk after its soundcheck
 x32scene show-go plan.json headliner                                         # a band's rows fired, and whether each landed
+x32scene show-edit plan.json --edit "set-fader 3 -6" --up opener             # one change in every band's scene, and on the desk now, with the opener up
 ```
 
-The block above is a summary; all 69 commands, every flag and every environment variable
+The blocks above are a summary; all 71 commands, every flag and every environment variable
 are in [docs/cli.md](https://github.com/phierceweb/x32scene/blob/main/docs/cli.md). Example
 inputs: [`config/example-preflight.json`](https://github.com/phierceweb/x32scene/blob/main/config/example-preflight.json),
 [`config/example-plan.json`](https://github.com/phierceweb/x32scene/blob/main/config/example-plan.json),
@@ -254,6 +269,7 @@ index, maintained beside the docs.
 
 - [capabilities.md](https://github.com/phierceweb/x32scene/blob/main/docs/capabilities.md) — everything x32scene does, by job, and what it deliberately does not do
 - [cli.md](https://github.com/phierceweb/x32scene/blob/main/docs/cli.md) — every command, flag and environment variable
+- [desk.md](https://github.com/phierceweb/x32scene/blob/main/docs/desk.md) — the running desk: reading it, watching it, loading a file, editing it live, what stops a write, and putting it back
 - [python-api.md](https://github.com/phierceweb/x32scene/blob/main/docs/python-api.md) — driving the library from a script: the layers, `Scene` and `Line`, what each service owns
 - [format.md](https://github.com/phierceweb/x32scene/blob/main/docs/format.md) — every file kind and every line, field by field; the enumerations; what is verified against hardware and what is inferred
 - [console-behavior.md](https://github.com/phierceweb/x32scene/blob/main/docs/console-behavior.md) — what the desk does when it loads a file, and how a file reaches the desk
@@ -282,8 +298,8 @@ round-trip is the most useful bug report — with the console model and firmware
 ## Security
 
 [SECURITY.md](https://github.com/phierceweb/x32scene/blob/main/SECURITY.md). x32scene
-sends nothing off the local network and stores no credentials; its live layer reads the
-desk, and `load` writes a file onto it only when asked.
+sends nothing off the local network and stores no credentials. It reads the desk, and only
+the commands named under Scope write to it.
 
 ## License
 

@@ -31,6 +31,7 @@ write a complete one from a scene with `preflight SCENE --regenerate rig.json` â
 - [`groups`](#groups)
 - [Reading the report](#reading-the-report)
 - [Generating one](#generating-one)
+- [Where the real one lives](#where-the-real-one-lives)
 - [Adding a new check family](#adding-a-new-check-family)
 
 ## How it reads

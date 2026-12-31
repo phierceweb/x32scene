@@ -49,7 +49,7 @@ class AbsentPathsTest(unittest.TestCase):
             D.read_desk("127.0.0.1", port=desk.port, timeout=0.05)
         # distinct paths: a reply later than the timeout costs a retry, not a path
         self.assertEqual(len(set(desk.asked)), len(D._STAT) + len(PREFS) + 1 + 300
-                         + 100 * len(D.LIB_KINDS) + 1)   # + the probe that finds the desk there
+                         + 100 * len(D.LIB_KINDS))   # no probe: the other slots have answered
         for slot in FIRST_SLOTS:
             self.assertGreaterEqual(desk.asked.count(slot), 2, slot)   # an absent path is retried
 

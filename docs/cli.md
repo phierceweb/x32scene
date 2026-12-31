@@ -33,15 +33,18 @@ same kind decides the `.scn`-only refusal of `set-headamp`, `swap-strips`, `move
 ## Table of contents
 
 - [Environment](#environment)
-- [Reading a scene](#reading-a-scene)
-- [Comparing](#comparing)
-- [Editing one thing](#editing-one-thing)
-- [Carrying between scenes](#carrying-between-scenes)
-- [Snippets, plans and shows](#snippets-plans-and-shows)
-- [Checks](#checks)
-- [The live desk (read-only)](#the-live-desk-read-only)
-- [Loading onto the desk](#loading-onto-the-desk)
-- [The desk's show memory](#the-desks-show-memory)
+- [On files](#on-files)
+  - [Reading a scene](#reading-a-scene)
+  - [Comparing](#comparing)
+  - [Editing one thing](#editing-one-thing)
+  - [Carrying between scenes](#carrying-between-scenes)
+  - [Snippets, plans and shows](#snippets-plans-and-shows)
+  - [Checks](#checks)
+- [On the running desk](#on-the-running-desk)
+  - [Reading the desk](#reading-the-desk)
+  - [Writing to the desk](#writing-to-the-desk)
+  - [The desk's show memory](#the-desks-show-memory)
+- [Exit codes](#exit-codes)
 
 ## Environment
 
@@ -52,37 +55,48 @@ same kind decides the `.scn`-only refusal of `set-headamp`, `swap-strips`, `move
 | `X32SCENE_STAGE` | `ports`, `report`, `preflight` | stage sidecar JSON ([stage-sidecar.md](stage-sidecar.md)); start from `config/example-stage.json` |
 | `X32SCENE_CORPUS` | `audit`, `history`, the round-trip test | directory of `.scn` files; the round-trip test also reads every `.snp`, `.chn`, `.efx`, `.rou` and `.shw` under it |
 | `X32SCENE_REGEN_SCENE` | the rig-config drift test | a scene; with `X32SCENE_CONFIG`, the test regenerates a config from it and fails, printing the diff, when the two differ |
-| `X32SCENE_IP` | `pull`, `live-diff`, `desk`, `meters`, `watch`, `load`, `show-push`, `show-save`, `show-go` | the console's address (UDP 10023) |
-| `X32SCENE_TIMEOUT` | `pull`, `live-diff`, `desk`, `watch`, `load`, `show-push`, `show-save`, `show-go` | seconds to wait for each path's reply (default 0.5); for `watch`, the least a read-back waits ([below](#the-live-desk-read-only)). A value that is not a number, or not greater than 0 and at most 3600, prints one `x32scene: warning: …` line on stderr, whatever the command, and 0.5 is used unless `--timeout` is given |
+| `X32SCENE_IP` | a read-out with `--desk`, `show-edit` with `--up`, `pull`, `live-diff`, `desk`, `meters`, `watch`, `load`, `live`, `undo`, `show-push`, `show-save`, `show-go` | the console's address (UDP 10023) |
+| `X32SCENE_TIMEOUT` | a read-out with `--desk`, `show-edit` with `--up`, `pull`, `live-diff`, `desk`, `watch`, `load`, `live`, `undo`, `show-push`, `show-save`, `show-go` | seconds to wait for each path's reply (default 0.5); for `watch`, the least a read-back waits ([Watching it](desk.md#how-long-a-read-back-waits)). A value that is not a number, or not greater than 0 and at most 3600, prints one `x32scene: warning: …` line on stderr, whatever the command, and 0.5 is used unless `--timeout` is given |
+| `X32SCENE_UNDO` | `live`, `load`, `undo`, `show-edit`, `show-push`, `show-save`, `show-go` | the folder where what `live` and `load` write to the desk is kept for `undo`, and a note of each show command that changed the mix (default `.x32scene/undo` in your home folder) |
 | `X32SCENE_SETTLE` | `show-push`, `show-go` | seconds the desk is given after a row is fired, before it is read (default 2). A value that is not a number, or not greater than 0 and at most 60, warns as `X32SCENE_TIMEOUT` does |
 | `LOG_FILE` | every command | a JSON-lines log of each invocation |
 
 `bin/run` sources `.env`, so a checkout runs commands bare; `.env.example` lists the values.
-A flag that falls back to a variable names it in `--help`; `LOG_FILE` and
-`X32SCENE_REGEN_SCENE` back no flag, so this table is where they are documented.
+A flag that falls back to a variable names it in `--help`; `LOG_FILE`,
+`X32SCENE_REGEN_SCENE` and `X32SCENE_UNDO` back no flag, so this table is where they are documented.
 
-## Reading a scene
+## On files
+
+### Reading a scene
+
+`--desk` in place of SCENE reads the running desk: `x32scene fx --desk`, `x32scene iem --desk 5`.
+The twelve read-outs below that have it and `preflight` then take `--ip` and `--timeout`, which
+without `--desk` they refuse. The whole desk is read, every line a scene file holds, and what is
+printed is what the command prints of a `pull` of it, named `desk` where a file is named. When the
+desk does not answer, or leaves one line unanswered however often it is asked, the command exits 2
+with nothing printed or written but the paths; `pull` writes a file of the lines a desk does have.
+[The running desk](desk.md#reading-it) has what else reads it.
 
 | Command | Arguments | Flags |
 |---|---|---|
-| `info SCENE` | title, channel and bus names | `--json` |
-| `inputs SCENE` | each channel's physical source through the routing banks and user patch: the `IN` bank, or the `PLAY` bank when `/config/routing` is `PLAY`, with a note saying so; a switch token the desk does not write (`play`, `FOO`) reads the `IN` bank and is noted ([routing.md](routing.md)). A slot whose block in that bank holds a token the console does not write there reads `?`, as do a slot whose block that bank's line does not reach (the line missing, or short of its five blocks), a user-in slot `/config/userrout/in` does not hold (the line missing, or short of the slot's index) and a slot outside 0–64. A user-patch slot or a channel's source slot that is no number is named with its line, exit 1; one written with a sign, an underscore or a digit outside ASCII (`+5`, `1_0`, `١`) is no number | `--json` (`switch`, the `/config/routing` token as written or null, and `channels`) |
-| `ports SCENE` | every output's source, tap point and mirrors: each AES50 channel a main output leaves on, through an `OUT` block on the port or a `UOUT` block whose user-out slot carries it (`AES50-B 3 via user-out 3`) | `--bank main\|aux\|p16\|aes\|rec\|all`, `--config` (labels physical vs virtual outputs from `monitor.physical_outputs`; exit 1 when `monitor` is not an object or the count is not a whole number 0–16), `--console MODEL` (the same labels from the model's jack count; exit 1 when `--config` declares another count), `--stage` (jack, device, wearer), `--json` (`physical_outputs`, the count or null, then each output in `outputs` with `physical`: true for a main output a rear jack carries as `/config/routing/OUT` patches it, false for a virtual one, null in the other banks or without a count, and `jack`: that jack's number or null; the text view names a jack that is not the output's own number) |
-| `buses SCENE` | the 16 mix buses: pairs, FX sends, PRE/POST tallies (a linked pair's on its odd row) | `--json` (each bus with `linked` for its pair, `fx` null or `slot`, `type`, `name`, and `sends` per tap) |
-| `iem SCENE BUS` | one monitor mix | `--json` |
-| `iem-matrix SCENE` | every monitor mix, senders down, buses across | `--buses 1,3,9`, `--all` (silent strips too), `--compare OTHER` (before>after), `--json` |
-| `record-map SCENE` | the USB card tracks a DAW receives | `--json` |
-| `fx SCENE` | the FX rack, parameters by name | `--json` |
+| `info SCENE` | title, channel and bus names | `--json`, `--desk` (with `--ip`, `--timeout`) |
+| `inputs SCENE` | each channel's physical source through the routing banks and user patch: the `IN` bank, or the `PLAY` bank when `/config/routing` is `PLAY`, with a note saying so; a switch token the desk does not write (`play`, `FOO`) reads the `IN` bank and is noted ([routing.md](routing.md)). A slot whose block in that bank holds a token the console does not write there reads `?`, as do a slot whose block that bank's line does not reach (the line missing, or short of its five blocks), a user-in slot `/config/userrout/in` does not hold (the line missing, or short of the slot's index) and a slot outside 0–64. A user-patch slot or a channel's source slot that is no number is named with its line, exit 1; one written with a sign, an underscore or a digit outside ASCII (`+5`, `1_0`, `١`) is no number | `--json` (`switch`, the `/config/routing` token as written or null, and `channels`), `--desk` (with `--ip`, `--timeout`) |
+| `ports SCENE` | every output's source, tap point and mirrors: each AES50 channel a main output leaves on, through an `OUT` block on the port or a `UOUT` block whose user-out slot carries it (`AES50-B 3 via user-out 3`) | `--bank main\|aux\|p16\|aes\|rec\|all`, `--config` (labels physical vs virtual outputs from `monitor.physical_outputs`; exit 1 when `monitor` is not an object or the count is not a whole number 0–16), `--console MODEL` (the same labels from the model's jack count; exit 1 when `--config` declares another count), `--stage` (jack, device, wearer), `--json` (`physical_outputs`, the count or null, then each output in `outputs` with `physical`: true for a main output a rear jack carries as `/config/routing/OUT` patches it, false for a virtual one, null in the other banks or without a count, and `jack`: that jack's number or null; the text view names a jack that is not the output's own number), `--desk` (with `--ip`, `--timeout`) |
+| `buses SCENE` | the 16 mix buses: pairs, FX sends, PRE/POST tallies (a linked pair's on its odd row) | `--json` (each bus with `linked` for its pair, `fx` null or `slot`, `type`, `name`, and `sends` per tap), `--desk` (with `--ip`, `--timeout`) |
+| `iem SCENE BUS` | one monitor mix | `--json`, `--desk` (with `--ip`, `--timeout`) |
+| `iem-matrix SCENE` | every monitor mix, senders down, buses across | `--buses 1,3,9`, `--all` (silent strips too), `--compare OTHER` (before>after), `--json`, `--desk` (with `--ip`, `--timeout`) |
+| `record-map SCENE` | the USB card tracks a DAW receives | `--json`, `--desk` (with `--ip`, `--timeout`) |
+| `fx SCENE` | the FX rack, parameters by name | `--json`, `--desk` (with `--ip`, `--timeout`) |
 | `fx-types [CODE]` | every effect type, where it may go, its parameters with default tokens; with CODE, a parameter with a fixed set of values also lists them (`one of 20 30 60 100`). An unknown CODE exits 1 | `--json` (each parameter's `values`: its token list, or null for a parameter without a fixed set) |
-| `dca SCENE` | DCA and mute-group membership | `--json` |
-| `console SCENE` | monitor, talkback, oscillator, recorder, automix, DP48, delays, iQ, user assign | `--json` |
-| `explain SCENE` | every readout at once | `--json` (`title`, then `inputs`, `buses`, `outputs` (every bank), `record_map`, `fx`, `groups`, each that command's own `--json` document) |
-| `report SCENE` | the scene as markdown | `--config` and `--console MODEL` (both as `ports`, the same exits included), `--stage` |
+| `dca SCENE` | DCA and mute-group membership | `--json`, `--desk` (with `--ip`, `--timeout`) |
+| `console SCENE` | monitor, talkback, oscillator, recorder, automix, DP48, delays, iQ, user assign | `--json`, `--desk` (with `--ip`, `--timeout`) |
+| `explain SCENE` | every readout at once | `--json` (`title`, then `inputs`, `buses`, `outputs` (every bank), `record_map`, `fx`, `groups`, each that command's own `--json` document), `--desk` (with `--ip`, `--timeout`) |
+| `report SCENE` | the scene as markdown | `--config` and `--console MODEL` (both as `ports`, the same exits included), `--stage`, `--desk` (with `--ip`, `--timeout`) |
 | `header FILE` | a file's header decoded; a channel preset whose header has no 16-bit flag mask shows no sections (`null` in `--json`), since every scope its body carries applies | `--json`; a file with no header line exits 1 — legal for a `.chn`, which may start straight at `/preamp` |
 | `show FILE.shw` | a show index: cues (each with the MIDI command it sends on recall, when one is set), scenes, snippets | `--json`; `--check` exits 1, one line per finding, unless the file has a `show` line (an empty, header-only or non-show file fails), no `scene/NNN`, `snippet/NNN` or `cue/NNN` slot is listed twice (one finding per such slot: which line X32-Edit or the desk reads is unknown), every cue's scene and snippet slot is in the index and every slot's `<show>.NNN.scn` / `.snp` companion beside the `.shw` exists, has its kind's shape and, for a snippet, the header its `snippet/NNN` line copies |
 | `vocab routing\|taps\|sources [KEY]` | the tokens the console accepts; `routing` takes a bank key | `--json` |
 
-## Comparing
+### Comparing
 
 | Command | Arguments | Flags |
 |---|---|---|
@@ -91,7 +105,7 @@ A flag that falls back to a variable names it in `--help`; `LOG_FILE` and
 | `audit [DIR]` | structural invariants across a library; exit 1 on violations | `--json` (`ok`, `load_errors`, `violations`, and each change down the chronology in `routing` and `record_patch`, every slot) |
 | `presets-diff DIR SCENE` | each `.chn` regular file directly in DIR (a `._` AppleDouble sidecar, a folder, a pipe or a dangling link is skipped) against the channel it names: `MATCH`, `DRIFT` (each differing path, preset value -> scene value), `NOTHING COMPARED` (a header whose flags leave out every section the body carries, a `--scope` the preset has none of, or only a head amp its channel lacks), `NO CHANNEL`, `AMBIGUOUS` (two channels share the name; never guessed) or `UNREADABLE`, then a count per verdict. A compared preset whose header leaves out scopes its body carries names them as skipped, as `apply-preset` does (`skipped` in `--json`). A preset names its channel by its own `/config` scribble, else its file name, ignoring case and surrounding space; a file name also matches the name `extract-preset --all` would have written it from. A preset that cannot be read or parsed warns on stderr. Tokens are compared, not text, over the scopes an `apply-preset` would write (`--scope`, else a header's section flags); `/config`'s input-source field is not compared; a desk-written `/mix/fader`-style line is compared with that field of the scene's `/mix`; a `/headamp` line is compared by value against the channel's current head amp, and listed as not compared when its source has none or reads `?`; a send on a stereo-linked bus pair is compared on the on and level an `apply-preset` gives it, the partner bus included, and on its own bus alone when the scene has no `/config/buslink`; a send line short of its bus's tokens is compared on the tokens it carries. Exit 1 when any preset drifts or is `UNREADABLE`; `NOTHING COMPARED`, `NO CHANNEL` and `AMBIGUOUS` leave the exit at 0 | `--scope` (repeatable), `--json` |
 
-## Editing one thing
+### Editing one thing
 
 The ten strip editors — `set-fader`, `set-mute`, `set-dca`, `set-mute-group`,
 `set-assign`, `set-eq`, `set-lowcut`, `set-preamp`, `set-comp`, `set-gate` — mirror to the
@@ -137,7 +151,7 @@ channel strips.
 | `move-strip SCENE FROM --to TO -o OUT` | channel FROM lands on TO and the strips between shift one place toward FROM. The rewrites and refusals of `swap-strips`, so a linked pair in the way refuses the move | `--to` (required) |
 | `reorder-strips SCENE FROM:TO… -o OUT` | a whole mapping at once: each FROM given once, and every TO also a FROM. The rewrites and refusals of `swap-strips` | |
 
-## Carrying between scenes
+### Carrying between scenes
 
 | Command | Arguments | Flags |
 |---|---|---|
@@ -151,7 +165,7 @@ channel strips.
 | `apply-routing SCENE PRESET -o OUT` | | `--bank` (repeatable) |
 | `port-iem SRC DST -o OUT` | SRC's output routing onto DST | |
 
-## Snippets, plans and shows
+### Snippets, plans and shows
 
 | Command | Arguments | Flags |
 |---|---|---|
@@ -163,93 +177,56 @@ channel strips.
 | `band-setup TEMPLATE PLAN -o OUT` | apply a JSON plan ([band-plan.md](band-plan.md)), verify, save; exit 2 with nothing written on a plan error (a plan that is not a JSON object included). Prints the line and path count, each plan `record` track as `set-record` prints it (the other destinations its user-out slot feeds included), then every changed path grouped by strip as `diff --by-strip` does, a send the plan wrote only because the console mirrors a stereo-linked pair marked `(mirrored)`; a channel `preset` whose stereo-linked partner the plan does not give the same preset and scopes is named, as `apply-preset` names it. A template value that printout cannot read, such as a user-patch or source slot that is no number and that the plan itself does not read, exits 1 with nothing written | `--snippet OUT.snp` (the plan's delta against TEMPLATE, left unwritten and said so when the plan changes nothing a snippet can carry, an existing one that `--force` named removed rather than left stale; exit 1 with neither file written when it names OUT or an input, already exists without `--force`, or its file stem, the snippet's name, holds a double quote, a line feed or a carriage return; a stem longer than 16 characters is written with a warning on stderr; OUT and the snippet are written all or nothing, and a file that appears at either path while the plan builds is neither replaced nor removed: exit 1 when it is OUT or a snippet the plan writes), `--force` |
 | `show-build -o DIR --name NAME` | a `.shw` index with companions | `--scene FILE` (repeatable), `--snippet FILE` (repeatable), `--cue "1 Opener scene=0 snippet=1 skip"` (repeatable) |
 | `show-setup PLAN -o DIR` | a night of several bands on one desk, from a JSON [show plan](show-plan.md): the show (`<show>.shw`, the base scene as row 1, a snippet for each cue), `<band>.state.scn` for each band (the desk once row 1 and its rows have fired, a scene `load` takes) and `night.md`, the page for the desk. Prints which file each scene came from, the rows, and what each band's rows leave in each other band, strip by strip, with the filter that would carry it and the `accept` patterns that would allow it. Exit 1 with nothing written when a band leaves a line nobody has accepted, a row splits a pair the base links, or a row carries a line the plan protects; and for a plan or a scene it refuses. Files in DIR named as the show's that this build did not write are listed, never removed | |
-| `show-edit PLAN` | one change made in the scene behind every band of a [show plan](show-plan.md) and in its base, each written as that key's newest file in the plan's `pulls`: no `-o`, nothing is overwritten, and nothing reaches the desk. Prints per scene the changed lines by what brings them to the desk: a row, row 1, a row cut from another band's scene, or nothing; then the commands that put the change on the desk ([One change in every band](show-plan.md#one-change-in-every-band)). Exit 1 with nothing written when one scene refuses the change, when the change adds something `show-setup` stops at, and for a plan without `pulls` | the change, one way a run: `--from KEY` (copy from this band's scene, or `base`) with `--bus N` or `--path GLOB` (each repeatable) as `transplant` takes them; `--edit "COMMAND …"` (repeatable, in the order typed) as `snippet --edit` takes them, less `set-bus-link`, `move-inputs`, `swap-strips`, `move-strip` and `reorder-strips`; or `--band-plan FILE`, a [band plan](band-plan.md) without `title`. `--to KEY` (repeatable: change only these scenes), `--dry-run` (make the change and print the report, write nothing) |
+| `show-edit PLAN` | one change made in the scene behind every band of a [show plan](show-plan.md) and in its base, each written as that key's newest file in the plan's `pulls`, with `edit` at the end of its name: no `-o`, nothing is overwritten, and nothing reaches the desk without `--up`. Prints per scene the changed lines by what brings them to the desk: a row, row 1, a row cut from another band's scene, or nothing; then the commands that put the change on the desk ([One change in every band](show-plan.md#one-change-in-every-band)). Exit 1 with nothing written when one scene refuses the change, when the change adds something `show-setup` stops at, and for a plan without `pulls`. `--up BAND` makes the change on the mix of the band that is on the desk first, as `live` makes one, and writes the files only when the desk holds it; no slot is saved ([With a band up](show-plan.md#with-a-band-up)). Then also exit 1 with nothing written when the desk's show is not the plan's, it looks like another band more than BAND, or `live` would stop; exit 1 with no file written for a line not held; exit 2 when the desk does not answer and 130 on Ctrl-C, saying when it may hold part | the change, one way a run: `--from KEY` (copy from this band's scene, or `base`) with `--bus N` or `--path GLOB` (each repeatable) as `transplant` takes them; `--edit "COMMAND …"` (repeatable, in the order typed) as `snippet --edit` takes them, less `set-bus-link`, `move-inputs`, `swap-strips`, `move-strip` and `reorder-strips`; or `--band-plan FILE`, a [band plan](band-plan.md) without `title`. `--to KEY` (repeatable: change only these scenes), `--dry-run` (make the change and print the report, write nothing; with `--up`, the desk is read), `--up BAND` (with `--edit` or `--from`), and with it `--ip`, `--timeout`, `--careful`, `--passes N` (1-10, default 3), `--anyway` (whatever band the desk looks like) |
 
-## Checks
-
-| Command | Arguments | Flags |
-|---|---|---|
-| `preflight SCENE` | the scene against a documented rig; exit 1 on `FAIL`, and on `--force`, which only applies to `--regenerate`. A user-patch slot that holds no number is a `FAIL` naming it, the checks [preflight-config.md](preflight-config.md#reading-the-report) names for its side report they cannot be checked, and every other check runs | `--config`, `--console MODEL` (fills `monitor.physical_outputs` into a `monitor` section that declares none, and the `checked:` line and `--json` `checked` count it; exit 1 when the config declares another whole number), `--stage`, `--json` |
-| `preflight SCENE --regenerate OUT.json` | write the expected-config SCENE satisfies instead of checking it: every section the scene holds, keys sorted, byte-identical for the same scene on the same day. Exit 1 with nothing written, before SCENE is read, for an OUT that is a directory or sits in no writable directory, even with `--force`; exit 1 with nothing written for an existing OUT without `--force`, OUT naming SCENE, an OUT named `.scn`, `.snp`, `.chn`, `.efx`, `.rou` or `.shw` even with `--force`, a `.snp`, `.chn`, `.efx`, `.rou` or `.shw` SCENE, a SCENE whose header is a snippet's, a preset's or of no known shape whatever its name, a SCENE with no channel strips (a JSON file, a header-only scene), or `--config`, `--stage` or `--json` typed alongside; the `X32SCENE_CONFIG` and `X32SCENE_STAGE` defaults are ignored. `monitor.physical_outputs` and `require_reachable` are written only with a console model, from `--console` or `X32SCENE_CONSOLE`; exit 1 with nothing written for an unknown model ([preflight-config.md](preflight-config.md#generating-one)) | `--force`, `--console MODEL` |
-
-## The live desk (read-only)
+### Checks
 
 | Command | Arguments | Flags |
 |---|---|---|
-| `pull REFERENCE -o OUT.scn` | the desk's state, for the paths REFERENCE carries; a reply holding more than one line counts as unanswered | `--ip`, `--timeout`, `--force` |
-| `live-diff SCENE` | the desk against a file, compared as `diff` compares two files | `--ip`, `--timeout`, `--json` (`changes` as `diff --json` gives them, and `unanswered`; the warning stays on stderr) |
-| `desk` | identity, status, preferences, memory slots: a scene, snippet or preset slot with hasdata set, and a cue whose number, name, scene, snippet or MIDI type is set (the desk gives a cue no hasdata field) | `--ip`, `--timeout`, `--no-library` (skips the 700 slot queries; the output says the slots were not read, and `slots` is `null` in `--json`), `--json` |
-| `meters [inputs\|buses\|outputs\|sends\|fx\|monitor\|recorder]` | each slot's peak over a window | `--ip`, `--seconds`, `--scene` (names strips), `--all`, `--json` |
-| `watch REFERENCE` | every change another client or the surface makes, as it happens: subscribes, pulls the paths REFERENCE carries, then logs one line per changed path — the local time `HH:MM:SS.mmm` the desk reported it, the path, the strip, each moved field old -> new. Ends on Ctrl-C (exit 0) or after `--seconds`, spending at most two round-trip estimates reading back the paths still waiting (below), then prints the net change against the start, how many paths changed and came back, how many pushed addresses had no watched path, and the paths that still did not answer, whose net change is unknown and left out of the net change and the snippet. Sends only `/xremote` and `/node`, never a write. Exit 2 when the desk does not answer the start pull; exit 1 when the network fails mid-watch, after the summary and snippet | `--ip`, `--timeout`, `--seconds` (up to 43200; default until Ctrl-C), `--snippet OUT.snp` (the net change as a snippet, said to be possibly incomplete when a path did not answer, and warned on when it carries lines of a bus pair whose link changed; an OUT that is a directory, sits in no writable directory, already exists without `--force`, or whose file stem, the snippet's name, holds a double quote, a line feed or a carriage return is refused before the watch starts, a stem longer than 16 characters is warned about on stderr before it starts, and nothing is written when nothing changed), `--force`, `--json` (one line per change, then a summary line carrying `unanswered` and a `snippet` that is null without `--snippet`, else `file`, `written`, `lines`, `skipped`) |
+| `preflight SCENE` | the scene against a documented rig; exit 1 on `FAIL`, and on `--force`, which only applies to `--regenerate`. A user-patch slot that holds no number is a `FAIL` naming it, the checks [preflight-config.md](preflight-config.md#reading-the-report) names for its side report they cannot be checked, and every other check runs | `--config`, `--console MODEL` (fills `monitor.physical_outputs` into a `monitor` section that declares none, and the `checked:` line and `--json` `checked` count it; exit 1 when the config declares another whole number), `--stage`, `--json`, `--desk` (with `--ip`, `--timeout`) |
+| `preflight SCENE --regenerate OUT.json` | write the expected-config SCENE satisfies instead of checking it: every section the scene holds, keys sorted, byte-identical for the same scene on the same day. Exit 1 with nothing written, before SCENE is read, for an OUT that is a directory or sits in no writable directory, even with `--force`; exit 1 with nothing written for an existing OUT without `--force`, OUT naming SCENE, an OUT named `.scn`, `.snp`, `.chn`, `.efx`, `.rou` or `.shw` even with `--force`, a `.snp`, `.chn`, `.efx`, `.rou` or `.shw` SCENE, a SCENE whose header is a snippet's, a preset's or of no known shape whatever its name, a SCENE with no channel strips (a JSON file, a header-only scene), or `--config`, `--stage` or `--json` typed alongside; the `X32SCENE_CONFIG` and `X32SCENE_STAGE` defaults are ignored. `monitor.physical_outputs` and `require_reachable` are written only with a console model, from `--console` or `X32SCENE_CONSOLE`; exit 1 with nothing written for an unknown model ([preflight-config.md](preflight-config.md#generating-one)) | `--force`, `--console MODEL`, `--desk` (with `--ip`, `--timeout`) |
 
-`watch` subscribes with `/xremote` before its start pull and renews the subscription through
-it, keeping what the desk reports meanwhile, so a change to a path the pull has already read
-is logged at the time it was reported; a change to a path it has yet to read is part of the
-start. For ten seconds after `/xremote` the desk sends one message per
-parameter that changes — the leaf address with its normalized value (`/ch/05/mix/fader ,f
-0.4995`, `/ch/05/mix/on ,i 0`), only the fields that moved, a whole-line write split into
-the fields it changed, and the desk's own mirroring onto a linked bus as a change of its
-own. `watch` renews the subscription every 8 seconds, maps each leaf to the longest path in
-REFERENCE above it (`/ch/05/mix/01/level` -> `/ch/05/mix/01`), and reads that line back
-with `/node` at most every 150 ms per path, so a fader sweep logs a few lines, not hundreds.
-A read-back is asked twice; a path silent to both is reported as unanswered. How long it waits
-before asking again follows the link, as TCP's retransmission timer does (RFC 6298). The
-round-trip estimate is the smoothed round trip plus four times its variation, and at least a
-quarter `--timeout` above the round trip. It is learned from the start pull's replies and from
-each reply to a read-back that was its path's only one out. A read-back that goes unanswered
-doubles the wait until the next such reply. The wait is never less than `--timeout` nor more
-than four `--timeout`s, so on a link slower than `--timeout` a fader ride is logged while it
-happens, about once a round trip; raise `--timeout` for a desk slower than that.
+## On the running desk
 
-When the watch ends, a path with a change not yet asked about, or already reported as
-unanswered, is asked at once and again one round-trip estimate later if still silent. A path
-with a read-back still out keeps that read-back's schedule, waiting one estimate at most, so one
-on its second ask is not asked again. A path still silent two estimates after the end is
-reported as unanswered.
+These need the console's address, from `--ip` or `X32SCENE_IP`. [The running desk](desk.md) tells
+what each does, what stops it before a write and how it ends.
 
-A reply that holds more than one line is not believed. A reply names no query, so while an
-earlier read-back of a path that has changed since could still be answering, a reply for that
-path is not believed either, nor is one that contradicts the reply that already settled the
-path while an earlier read-back is still out. The path is asked again once each read-back of it
-still out has had a reply or is six round-trip estimates old (at least six `--timeout`s), and a
-reply later than that is taken as lost. A reply for a path with no read-back out is not believed
-either, but when it differs from the path's last line the path is read back again. The desk
-does not acknowledge `/xremote`: a desk that goes away mid-watch looks like a desk nobody is
-touching.
+### Reading the desk
 
-`pull`, `live-diff` and the `watch` start pull give up once the first 3 paths go unanswered
-with nothing received, or once 8 paths in a row go unanswered, unless a reply arrived late
-during them, the last path that answered answers again, or, while no path has answered yet,
-the desk answers `/node ch/01/config`, a path every X32 and M32 firmware has: a desk that
-lacks some of the reference's paths, even its first ones, or answers slower than `--timeout`,
-keeps being read; a desk that went away, or never answered, is not. The error says whether
-the device answers `/xinfo` but no `/node` (not an X32/M32, or not ready) or nothing at all.
-`desk` gives up once its first 3 status paths go unanswered; when the first 3 preference or
-memory-slot paths go unanswered, it asks for `ch/01/config` the same way and reads on when the
-desk answers; and it gives up on the memory slots as `pull` does, once 8 in a row go
-unanswered and the last slot that answered stays silent too.
+| Command | Arguments | Flags |
+|---|---|---|
+| `pull [REFERENCE] -o OUT.scn` | the desk's state, for the paths REFERENCE carries or without one for every line a scene holds: [Reading it](desk.md#reading-it) | `--ip`, `--timeout`, `--force` |
+| `live-diff SCENE` | the desk against a file, compared as `diff` compares two files: [Reading it](desk.md#reading-it) | `--ip`, `--timeout`, `--json` (`changes` as `diff --json` gives them, and `unanswered`; the warning stays on stderr) |
+| `desk` | identity, status, preferences, memory slots: [Reading it](desk.md#reading-it) | `--ip`, `--timeout`, `--no-library` (skips the 700 slot queries; the output says the slots were not read, and `slots` is `null` in `--json`), `--json` |
+| `meters [inputs\|buses\|outputs\|sends\|fx\|monitor\|recorder]` | each slot's peak over a window: [Reading it](desk.md#reading-it) | `--ip`, `--seconds`, `--scene` (names strips), `--all`, `--json` |
+| `watch REFERENCE` | every change another client or the surface makes, as it happens, then the net change against the start: [Watching it](desk.md#watching-it) | `--ip`, `--timeout`, `--seconds` (up to 43200; default until Ctrl-C), `--snippet OUT.snp` (the net change as a snippet, said to be possibly incomplete when a path did not answer, and warned on when it carries lines of a bus pair whose link changed; an OUT that is a directory, sits in no writable directory, already exists without `--force`, or whose file stem, the snippet's name, holds a double quote, a line feed or a carriage return is refused before the watch starts, a stem longer than 16 characters is warned about on stderr before it starts, and nothing is written when nothing changed), `--force`, `--json` (one line per change, then a summary line carrying `unanswered` and a `snippet` that is null without `--snippet`, else `file`, `written`, `lines`, `skipped`) |
 
-Exit codes: 0 on success, 1 when a check fails (`audit`, `preflight`, a drifted or
-unreadable preset in `presets-diff`), 2 when `band-setup` cannot apply its plan or a desk read fails,
-with nothing written (for `watch`, the start pull; for `load`, `show-push`, `show-save` and `show-go`, also a desk that
-stops answering later, said so), 130 when Ctrl-C ends one of those four; most other input
-errors print one line and exit 1. A file that is not UTF-8 is refused as not a console text file
-(or, for a JSON document, not a JSON document), naming it.
-
-## Loading onto the desk
+### Writing to the desk
 
 | Command | Writes | Flags |
 |---|---|---|
-| `load FILE` | a `.scn` or `.snp` onto the running desk: every line the desk does not hold (padding aside), as `/` root writes in file order, an FX slot's type line given half a second before its parameters follow; then every line of the file read back (a write can change another: a linked pair's mirror, an FX type resetting its parameters) and what still differs written again, up to `--passes` rounds. Each pass writes slower than the last. Prints each pass's count, then whether the desk holds the file, and names the head amps it wrote. A channel's gate, compressor, EQ or low-cut value between two of the desk's steps ([format.md](format.md#the-steps-the-desk-keeps), which names the fields) counts as held when the desk answers with the nearest step: it is not written again, and the line is listed with the file's value and the desk's, exit 0. A path the desk did not answer at the start is written and read back once; one it never answers is named as not verified and not asked again. Exit 1 for a path the desk still answers with another value after the last pass (a grid `load` has no steps for, such as a pan's or a bus EQ's; a linked pair's mirror), shown as the file's line and the desk's, and for a path never read back; exit 2 when the desk does not answer, before any write (a single silent path is probed with `/node ch/01/config`, so a one-line file never writes blind) or after writes went out, when the passes and head amps written are still printed and the desk may hold part of the file, said so (a failed send ends the same way); exit 130 on Ctrl-C, saying whether anything was written. Exit 1 with nothing written, the desk never contacted, for a `.chn`, `.efx`, `.rou`, `.shw` or a file whose header is not a scene's or a snippet's; a body line that is not a parameter of a scene or snippet (`/config`, `/ch`, `/auxin`, `/fxrtn`, `/bus`, `/mtx`, `/main`, `/dca`, `/fx`, `/outputs`, `/headamp`), since a root write also reaches the desk's actions and preferences (`/-action`, `/-prefs`); a scene whose header marks a group safe, or a snippet line outside its own masks, since the desk's recall skips those and a root write does not; no parameter lines; a last line without its newline. `--keep-bus BUS` (repeatable) leaves one mix as the desk holds it, the bus strip and every send into it, and `--keep GLOB` (repeatable) the lines matching a path pattern (`'/ch/29/*'`). Either takes in the other side of every pair the desk links where the desk copies a write onto it: the strip's, a send's destination's, and for a head amp the one feeding the linked partner channel, under the desk's routing or the file's. A strip line or head amp is taken in only while its `/config/linkcfg` preference is ON on the desk or in the file (`hadly` for the preamp, delay and head amp, `eq`, `dyn` for dynamics, gate and insert, `fdrmute` for groups and the main mix); the sends, the key filters and `config` (its colour) always. A line taken in is kept whole, a channel's name and source with its colour. Kept lines are never written and are read back with the rest: one that changed during the load is shown as before and after, since a copy the load did not foresee and a hand on the desk look the same, and one the first read or the last missed is named as not verified, exit 1 either way. Prints what was kept, and says the desk holds the file outside the kept lines. Exit 1 with nothing written, the desk never contacted, for a pattern no line matches; exit 1 with nothing written for a `--keep-bus` mix the file has no line of; for a file whose `/config/chlink`, `auxlink`, `fxlink`, `buslink` or `mtxlink` differs from the desk's on a pair a kept line belongs to, since a link write rewrites the pair's lines ([console-behavior.md](console-behavior.md#linking-or-unlinking-a-pair)), unless the link line is kept itself (a token re-sent unchanged moves nothing, so another pair's link may change); and for a file whose `/config/linkcfg` differs from the desk's in a preference that gates a kept line on a pair the desk links, unless `/config/linkcfg` is kept itself; exit 2 with nothing written when the desk does not answer one of those five link lines or `/config/linkcfg`. `--dry-run` reads the desk, writes nothing and prints what the first pass of the same load would write, under the same `--keep-bus` and `--keep`: first each head-amp line as its gain or phantom change and each strip it would unmute (`mix/on` OFF on the desk, ON in the file), one per line, then every line by strip as `diff --by-strip` groups them, the desk's value -> the file's (`not answered` -> the file's values for a line the desk did not answer), and the paths the desk did not answer. What a write makes the desk change by itself (a linked pair's mirror, an FX type's parameters) is not foreseen, nor are later passes, so `--passes` has no effect. Exit 0 with or without lines to write; exit 2 when the desk does not answer, and every refusal above, as without it | `--ip`, `--timeout`, `--passes` (1–10, default 3), `--keep-bus`, `--keep`, `--dry-run`, `--json` (with `--dry-run`: `file`, `dry_run` true, `writes` and `head_amps` as lists of `path`, `before` and `after`, `before` the desk's line or null when it did not answer and `after` the file's, `unmutes` as strip paths, `unanswered`, `kept`; without it: `file`, `ok`, `passes` as lists of paths, `written`, `stuck` as a list of `path`, `before` and `after`, `unanswered`, `kept` as `what` and `paths`, `moved` as `stuck`, `rounded` the lines held on the desk's nearest steps, as `diff --json` gives changes with their named `fields`, `before` the file's value and `after` the desk's, `error` when the desk stopped answering or a send failed after writes went out, `interrupted` after Ctrl-C) |
+| `load FILE` | a `.scn` or `.snp` onto the running desk, read back and written again until the desk holds it: [Loading a file](desk.md#loading-a-file) | `--ip`, `--timeout`, `--passes` (1–10, default 3), `--keep-bus`, `--keep`, `--dry-run`, `--json` (with `--dry-run`: `file`, `dry_run` true, `writes` and `head_amps` as lists of `path`, `before` and `after`, `before` the desk's line or null when it did not answer and `after` the file's, `unmutes` as strip paths, `unanswered`, `kept`; without it: `file`, `ok`, `passes` as lists of paths, `written`, `stuck` as a list of `path`, `before` and `after`, `unanswered`, `kept` as `what` and `paths`, `moved` as `stuck`, `rounded` the lines held on the desk's nearest steps, as `diff --json` gives changes with their named `fields`, `before` the file's value and `after` the desk's, `error` when the desk stopped answering or a send failed after writes went out, `interrupted` after Ctrl-C, `undo` the folder what it wrote is kept in, or null) |
+| `live EDIT…` | edits made on the running desk, the lines they change written and the whole desk read again; stops at a line to be careful of without `--careful`: [Editing it](desk.md#editing-it) | `--ip`, `--timeout`, `--careful`, `--passes N` (1-10, default 3), `--dry-run` (read the desk and print what would change; exit 0), `--json` (`edits`, `ok`, `dry_run`, `changes`, `careful`, `ignored`, `written`, `rounded`, `not_held`, `unanswered`, `moved_besides`, `error`, `interrupted`, and `undo`, the folder the run is kept in) |
+| `undo` | the lines the last `live` or `load` wrote on this console, put back as the desk held them before it: [Putting it back](desk.md#putting-it-back) | `--ip`, `--timeout`, `--anyway` (put back a line changed since too, and go past a show command to the kept run before it), `--dry-run` (read the desk and print what would be put back, or what stops it) |
 
-## The desk's show memory
+### The desk's show memory
 
 These take a [show plan](show-plan.md) and write or fire the scenes, snippets and cue list the
 desk keeps itself. [On the desk](show-plan.md#on-the-desk) has the steps of each and what stops
-it.
+it. `show-edit --up`, which makes a change on the desk as well as in the files, is
+[with the files](#snippets-plans-and-shows).
 
 | Command | What it does | Flags |
 |---|---|---|
-| `show-push PLAN` | puts the plan's night into the desk's show memory: the base scene as scene slot 0 and row 1, a snippet slot for each cue, the cue list and the show's name, each read back. Then fires every row, reads the whole desk after each to prove it, and puts the mix back. The mix as it was is kept first, in the plan's `pulls` folder. Exit 1 with nothing written when the plan would not be built, the desk holds something else where the show goes, or a scene safe is set; exit 1 with the mix put back when a scene or a write is not held or a row does not land, the lines told in words; exit 2 when the desk stops answering and 130 on Ctrl-C, naming the `load` that puts the mix back when anything was written; any other error puts the mix back | `--ip`, `--timeout`, `--settle SECONDS` (after a row is fired, before the desk is read), `--replace` (write over another show's slots and rows), `--dry-run` (read the desk's show, say what would be done, write nothing) |
-| `show-save PLAN BAND` | after a soundcheck: what the desk holds into the slots of the cues cut from BAND (`base`: scene slot 0), with the filters the plan gives them, and the whole desk as that band's newest scene in the plan's `pulls`. The mix is not touched and nothing is recalled. Prints how many lines changed in each row, then what the desk holds and the band's rows do not bring back: lines another band's row carries, lines no row carries with the filter that would, what another band left, and the engineer's own as a count; then what the bands leave in each other, when that changed. Exit 1 with nothing saved when the desk's rows and slots are not the plan's, or the desk looks like another band, or row 1 alone, more than BAND; exit 1 with no file written when a saved line moved meanwhile; exit 1 with the slots saved when the plan now has something to settle, or `base` was saved with a band's settings in it; exit 2 when the desk stops answering, 130 on Ctrl-C | `--ip`, `--timeout`, `--anyway` (save whatever band the desk looks like) |
-| `show-go PLAN BAND` | fires BAND's rows in the order of its `recall`, then reads the whole desk back and says whether each landed. Before: how many lines each row will move, and for row 1 how many of them are the engineer's own. After: a line a row should have moved and did not, a line that moved meanwhile and is in no row, what other bands left, what was moved on the desk and is in none of BAND's rows, and the engineer's own as a count. Exit 1 with nothing fired when the desk's rows and slots are not the plan's; exit 1 when a row did not land or a line in no row moved meanwhile; exit 2 when the desk stops answering and 130 on Ctrl-C, naming the rows that were fired | `--ip`, `--timeout`, `--settle SECONDS`, `--reset` (fire row 1 first, for the first band of the night or one that comes up wrong), `--dry-run` (read the desk and say what each row would move; fire nothing) |
+| `show-push PLAN` | puts the plan's night into the desk's show memory, fires every row and reads the whole desk after each to prove it, and puts the mix back: [the night into the desk's memory](show-plan.md#show-push-the-night-into-the-desks-memory) | `--ip`, `--timeout`, `--settle SECONDS` (after a row is fired, before the desk is read), `--replace` (write over another show's slots and rows), `--dry-run` (read the desk's show, say what would be done, write nothing) |
+| `show-save PLAN BAND` | after a soundcheck: what the desk holds into the slots of the cues cut from BAND (`base`: scene slot 0), and the whole desk as that band's newest scene in the plan's `pulls`: [a band after its soundcheck](show-plan.md#show-save-a-band-after-its-soundcheck) | `--ip`, `--timeout`, `--bring` (first write to the desk what `show-edit` changed for BAND's rows and it does not have, heard at once), `--anyway` (save the desk as it is, whatever its mix looks like or lacks; another show's rows and slots stop it all the same) |
+| `show-go PLAN BAND` | fires BAND's rows in the order of its `recall`, then reads the whole desk back and says whether each landed: [change over to a band](show-plan.md#show-go-change-over-to-a-band) | `--ip`, `--timeout`, `--settle SECONDS`, `--reset` (fire row 1 first, for the first band of the night or one that comes up wrong), `--dry-run` (read the desk and say what each row would move; fire nothing) |
+
+## Exit codes
+
+0 on success, 1 when a check fails (`audit`, `preflight`, a drifted or
+unreadable preset in `presets-diff`), 2 when `band-setup` cannot apply its plan or a desk read fails,
+with nothing written (for `watch`, the start pull; for `load`, `live`, `undo`, `show-edit --up`, `show-push`, `show-save` and `show-go`,
+also a desk that stops answering later, said so), 130 when Ctrl-C ends one of those seven; most other input
+errors print one line and exit 1. A file that is not UTF-8 is refused as not a console text file
+(or, for a JSON document, not a JSON document), naming it.

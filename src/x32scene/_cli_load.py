@@ -11,6 +11,7 @@ from . import _json
 from . import _views_desk as _vdesk
 from ._cli_files import file_kind, load_checked
 from .services import load as _load
+from ._cli_live_edit import keeper, say_unkept
 from .services.load_keep import Keep
 from .services import osc as _osc
 
@@ -29,7 +30,7 @@ def run_load(args) -> int:
         raise InvalidInputError(f"{args.file}: {e}; nothing written") from None
     name = os.path.basename(args.file)
     keep = Keep(buses=args.keep_bus or [], globs=args.keep or [])
-    plan = None
+    plan, kept = None, keeper(args)
     try:
         if args.dry_run:
             plan = _load.plan_load(target, args.ip, port=_osc.X32_PORT, timeout=args.timeout,
@@ -37,7 +38,8 @@ def run_load(args) -> int:
         else:
             result = _load.load_scene(target, args.ip, port=_osc.X32_PORT, timeout=args.timeout,
                                       passes=args.passes,
-                                      keep=keep if keep.buses or keep.globs else None)
+                                      keep=keep if keep.buses or keep.globs else None,
+                                      first_write=kept)
     except _load.Unloadable as e:
         raise InvalidInputError(f"{args.file}: {e}; nothing written") from None
     except _osc.OscError as e:
@@ -52,11 +54,16 @@ def run_load(args) -> int:
         else:
             _vdesk.cmd_load_plan(plan, target, name)
         return 0
+    say_unkept(kept)
+    folder = str(kept.run.folder) if kept.run else None
     if args.json:
-        _json.dump(_json.load_doc(args.file, result, target))
+        _json.dump(_json.load_doc(args.file, result, target) | {"undo": folder})
     else:
         _vdesk.cmd_load(result, target, name, args.passes)
-    partial = f"the desk may hold part of {name}; run load again to finish"
+        if folder:
+            print(f"x32scene undo puts the desk back as it was (kept in {folder})")
+    partial = (f"the desk may hold part of {name}; run load again to finish"
+               + (", or undo to put the desk back" if folder else ""))
     if result.interrupted:
         print(f"stopped: {partial}", file=sys.stderr)
         return 130

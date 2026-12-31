@@ -9,7 +9,7 @@ from dataclasses import dataclass, field
 from tests.load_desk import Desk
 from x32scene.model import Scene
 from x32scene.services.load_keep import Keep
-from x32scene.tables_steps import field_steps, nearest_step
+from x32scene.tables_steps import field_steps, nearest_steps
 
 _FIXTURE = os.path.join(os.path.dirname(__file__), "fixtures", "example.scn")
 _FILE = re.compile(
@@ -48,14 +48,14 @@ def typed_value(rnd: random.Random, steps) -> str:
 
 def _edit(rnd: random.Random, ln) -> None:
     stepped = [i for i in range(len(ln.args)) if field_steps(ln.path, len(ln.args), i)]
-    if stepped:
+    if re.search(r"/mix(/\d\d)?$", ln.path) and rnd.random() < 0.6:
+        ln.set_arg(*rnd.choice([(0, "OFF" if ln.args[0] == "ON" else "ON"),
+                                (1, rnd.choice(_FADERS))]))
+    elif stepped:
         for i in rnd.sample(stepped, rnd.randint(1, len(stepped))):
             ln.set_arg(i, typed_value(rnd, field_steps(ln.path, len(ln.args), i)))
     elif ln.path.startswith("/headamp/"):
         ln.set_arg(*rnd.choice([(0, "+31.5"), (1, "OFF" if ln.args[1] == "ON" else "ON")]))
-    elif re.search(r"/mix(/\d\d)?$", ln.path):
-        ln.set_arg(*rnd.choice([(0, "OFF" if ln.args[0] == "ON" else "ON"),
-                                (1, rnd.choice(_FADERS))]))
     elif "link" in ln.path:
         i = rnd.randrange(len(ln.args))
         ln.set_arg(i, "OFF" if ln.args[i] == "ON" else "ON")
@@ -65,7 +65,7 @@ def _stored(rnd: random.Random, ln, how: str) -> str:
     """The line a desk stores for ``ln``: on its nearest steps, or one field elsewhere."""
     kept = Scene.parse(ln.raw + "\n").lines[0]
     for i in range(len(kept.args)):
-        kept.set_arg(i, nearest_step(ln.path, ln.args, i) or ln.args[i])
+        kept.set_arg(i, rnd.choice(nearest_steps(ln.path, ln.args, i) or (ln.args[i],)))
     if how == "wrong":
         i = rnd.randrange(len(kept.args))
         steps = field_steps(ln.path, len(ln.args), i)

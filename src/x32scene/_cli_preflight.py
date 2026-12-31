@@ -8,7 +8,8 @@ from pw_foundation.exceptions import InvalidInputError
 
 from . import _json
 from ._cli_console import with_console
-from ._cli_files import file_kind, load_checked, refuse_overwrite
+from ._cli_desk_scene import load_scene_or_desk, scene_name
+from ._cli_files import file_kind, refuse_overwrite
 from .model import write_file
 from .services import console_models as _models
 from .services import headers as _headers
@@ -32,7 +33,7 @@ def run_preflight(args) -> int:
             "with `x32scene preflight GOOD.scn --regenerate rig.json`")
     expected = with_console(_preflight.load_expected(config), args.console)
     stage = _stage.load_stage(stage_path) if stage_path else None
-    findings = _preflight.preflight(load_checked(args.scene), expected, stage=stage)
+    findings = _preflight.preflight(load_scene_or_desk(args), expected, stage=stage)
     checked = _preflight.coverage(expected, stage)
     if args.json:
         _json.dump(_json.preflight_doc(findings, checked))
@@ -50,30 +51,32 @@ def _run_regenerate(args) -> int:
         raise InvalidInputError(f"--regenerate writes a config and checks nothing; "
                                 f"drop {', '.join(typed)}")
     console = _models.console_model(args.console) if args.console else None
-    kind = file_kind(args.scene)
+    named = scene_name(args)
+    kind = "scn" if args.desk else file_kind(args.scene)
     if kind not in (None, "scn"):
         raise InvalidInputError(f"--regenerate describes a whole console and needs a scene; "
-                                f"{args.scene} is a .{kind} file")
-    refuse_overwrite(args.regenerate, args.scene, force=args.force, flag="--regenerate")
+                                f"{named} is a .{kind} file")
+    refuse_overwrite(args.regenerate, *([] if args.desk else [args.scene]), force=args.force,
+                     flag="--regenerate")
     out_kind = _validate.kind_of(args.regenerate)
     if out_kind is not None:
         raise InvalidInputError(f"--regenerate writes a JSON config; {args.regenerate} is named "
                                 f"as a .{out_kind} console file")
-    scene = load_checked(args.scene)
+    scene = load_scene_or_desk(args)
     header = _headers.decode_header(scene.lines[0].raw) if scene.lines else None
     if header is not None and header["kind"] != "scene":
         what = ("a header that is not a scene's" if header["kind"] == "unknown"
                 else f"a {header['kind']} header")
         raise InvalidInputError(f"--regenerate describes a whole console and needs a scene; "
-                                f"{args.scene} has {what}, nothing written")
+                                f"{named} has {what}, nothing written")
     if not _validate.strip_counts(scene)[0]:
-        raise InvalidInputError(f"--regenerate needs a whole-console scene; {args.scene} has no "
+        raise InvalidInputError(f"--regenerate needs a whole-console scene; {named} has no "
                                 "channel strips, nothing written")
-    doc = _regen.regenerate(scene, args.scene, date.today(), console=console)
+    doc = _regen.regenerate(scene, named, date.today(), console=console)
     try:
         write_file(args.regenerate, _regen.dumps(doc).encode("utf-8"))
     except OSError as e:
         raise InvalidInputError(f"--regenerate {args.regenerate}: {e.strerror or e}") from None
     sections = " ".join(f"{k}({v})" for k, v in _preflight.coverage(doc).items())
-    print(f"wrote {args.regenerate} from {args.scene}: {sections}")
+    print(f"wrote {args.regenerate} from {named}: {sections}")
     return 0

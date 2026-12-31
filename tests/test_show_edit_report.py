@@ -10,7 +10,7 @@ NEXT = """
 nothing is on the desk yet
   x32scene show-push plan.json               PA and monitors off: the whole night into the desk's memory
   x32scene show-go plan.json BAND --reset    then, for each band: row 1 and its rows
-a show-save before that keeps the desk's old values as that band's scene
+with no push, show-go brings a band what its own rows carry of it, and saves those rows
 the files show-setup wrote before this are out of date
 to take it back: move the files written above out of pulls
 """
@@ -32,7 +32,7 @@ class LandsTest(ReportCase):
 base   made on  base.scn, the plan's own; from now on base is built from the file below
                 set 9 EQ band 2
                 edited 6
-       wrote    pulls/base <now>.scn   2 lines
+       wrote    pulls/base <now> edit.scn   2 lines
   row 1 "House" brings 2, with the whole desk
     ch 06 Rack 2    fader      -9.0 (was  -4.6)
     ch 09 Floor 1   eq 2 gain +1.00 (was -2.75)
@@ -40,7 +40,7 @@ base   made on  base.scn, the plan's own; from now on base is built from the fil
 blue   made on  blue.scn, the plan's own; from now on blue is built from the file below
                 set 9 EQ band 2
                 edited 6
-       wrote    pulls/blue <now>.scn   2 lines
+       wrote    pulls/blue <now> edit.scn   2 lines
   row 3 "Blue strip" brings 1
     ch 09 Floor 1   eq 2 gain +1.00 (was +4.00)
   row 1 "House" brings 1, with the whole desk
@@ -49,7 +49,7 @@ blue   made on  blue.scn, the plan's own; from now on blue is built from the fil
 red    made on  red.scn, the plan's own; from now on red is built from the file below
                 set 9 EQ band 2
                 edited 6
-       wrote    pulls/red <now>.scn   2 lines
+       wrote    pulls/red <now> edit.scn   2 lines
   row 4 "Red strips" brings 1
     ch 09 Floor 1   eq 2 gain +1.00 (was -6.00)
   row 1 "House" brings 1, with the whole desk
@@ -66,7 +66,7 @@ red   made on  red.scn, the plan's own; from now on red is built from the file b
                set 9 EQ band 2
                bus 1's tap sets buses 1 and 2
                  /ch/06/mix/01 tap PRE -> POST
-      wrote    pulls/red <now>.scn   4 lines
+      wrote    pulls/red <now> edit.scn   4 lines
   row 4 "Red strips" brings 1
     ch 09 Floor 1   eq 2 gain +1.00 (was -6.00)
   row 2 "Blue sends" is cut from blue's scene and brings its value: 1 line
@@ -84,7 +84,7 @@ red   made on  red.scn, the plan's own; from now on red is built from the file b
                                    "--to", "blue"), """\
 blue   made on  blue.scn, the plan's own; from now on blue is built from the file below
                 carried 1 line(s) from red's scene
-       wrote    pulls/blue <now>.scn   1 line
+       wrote    pulls/blue <now> edit.scn   1 line
   in the file only: 1 line no row of blue carries
     ch 02 Kick Sub   mute on (was off)
     a row that carries it: "filter": ["Mute"], "strips": ["ch2"]
@@ -95,13 +95,13 @@ blue   made on  blue.scn, the plan's own; from now on blue is built from the fil
         self.assertEqual(self.said(self.plan(settled=False), "--edit", "set-fader 6 -9", "--to", "blue", "--to", "base"), """\
 base   made on  base.scn, the plan's own; from now on base is built from the file below
                 edited 6
-       wrote    pulls/base <now>.scn   1 line
+       wrote    pulls/base <now> edit.scn   1 line
   row 1 "House" brings 1, with the whole desk
     ch 06 Rack 2   fader -9.0 (was -4.6)
 
 blue   made on  blue.scn, the plan's own; from now on blue is built from the file below
                 edited 6
-       wrote    pulls/blue <now>.scn   1 line
+       wrote    pulls/blue <now> edit.scn   1 line
   row 1 "House" brings 1, with the whole desk
     ch 06 Rack 2   fader -9.0 (was -4.6)
 
@@ -110,20 +110,20 @@ unsettled before this change, and still: blue leaves lines in 1 band that nobody
 
 nothing is on the desk yet
   show-push stops until the above is settled; show-setup names each line
-a show-save before that keeps the desk's old values as that band's scene
+with no push, show-go brings a band what its own rows carry of it, and saves those rows
 the files show-setup wrote before this are out of date
 to take it back: move the files written above out of pulls
 """)
 
     def test_two_settings_of_one_strip_are_two_lines(self):
         said = self.said(self.plan(), "--edit", "set-fader 6 -9", "--edit", "set-mute 6 on", "--to", "red")
-        self.assertIn("  wrote    pulls/red <now>.scn   2 lines\n  in the file only: 2 lines no row of red carries\n", said)
+        self.assertIn("  wrote    pulls/red <now> edit.scn   2 lines\n  in the file only: 2 lines no row of red carries\n", said)
 
     def test_a_table_only_when_it_changes(self):
         self.assertEqual(self.said(self.plan(accept=["*"]), "--edit", "set-mute 9 on", "--to", "red"), """\
 red   made on  red.scn, the plan's own; from now on red is built from the file below
                edited 9
-      wrote    pulls/red <now>.scn   1 line
+      wrote    pulls/red <now> edit.scn   1 line
   row 4 "Red strips" brings 1
     ch 09 Floor 1   mute on (was off)
 

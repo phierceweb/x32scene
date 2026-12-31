@@ -3,7 +3,8 @@
 | Doc | What it covers |
 |---|---|
 | [capabilities.md](capabilities.md) | Everything x32scene does, one page, by job: read, compare, edit, carry between scenes, snippets, plans, shows, several bands on one desk, checks, the live desk, and what it deliberately does not do |
-| [cli.md](cli.md) | Every command, flag and environment variable, grouped by job |
+| [cli.md](cli.md) | Every command, flag and environment variable, grouped by job, files first and then the running desk |
+| [desk.md](desk.md) | The running desk — which commands read it and which write to it, what stops a write, reaching it, watching it, loading a file, editing it live and putting it back |
 | [python-api.md](python-api.md) | Driving the library from a script — the layers, `Scene` and `Line`, what the services own, and what the library deliberately leaves to the caller |
 | [format.md](format.md) | Every file kind the console reads (`.scn` `.snp` `.chn` `.efx` `.rou` `.shw`) — line grammar, headers, the head-amp trap, every strip line field-by-field, the enumerations, the preset scope model, and what is verified vs inferred |
 | [console-behavior.md](console-behavior.md) | What the desk actually does when it loads your file — name-from-filename, cosmetic re-normalization, the parse-abort failure mode, scoped recall, stereo-pair reconciliation, what a snippet recall writes, and the load-test loop |

@@ -18,6 +18,8 @@ from tests.night_bands import FIX, write_plan
 from x32scene._parsers import _build_parser
 from x32scene.cli import main
 from x32scene.services import osc as O
+from x32scene.services.diff import Change
+from x32scene.services.undo_runs import Keeper
 
 ELSEWHERE = "192.0.2.1"   # TEST-NET-1: an address for documentation, no desk's
 SCENE = os.path.join(FIX, "example.scn")
@@ -32,10 +34,17 @@ class LoopbackGuardTest(unittest.TestCase):
     def commands(self) -> dict[str, list[str]]:
         """What to type after each command that takes ``--ip``."""
         plan = write_plan(self.dir, pulls="pulls", accept=["*"])
+        Keeper(Path(self.dir, "undo"), ELSEWHERE, ["live"])([Change("/dca/1", "/dca/1 ON 0.0", "/dca/1 OFF 0.0")])
         return {"load": [SCENE], "pull": [SCENE, "-o", os.path.join(self.dir, "out.scn")],
                 "desk": [], "meters": [], "watch": [SCENE], "live-diff": [SCENE],
                 "show-push": [plan, "--dry-run"], "show-save": [plan, "blue"],
-                "show-go": [plan, "blue", "--dry-run"]}
+                "show-go": [plan, "blue", "--dry-run"],
+                "show-edit": [plan, "--edit", "set-fader 9 -3", "--up", "blue"],
+                **{name: ["--desk"] for name in (
+                    "info", "buses", "explain", "ports", "console", "inputs", "record-map", "fx",
+                    "dca", "report", "iem-matrix")},
+                "live": ["set-fader 5 -3"], "undo": [],
+                "iem": ["5", "--desk"], "preflight": ["--desk", "--regenerate", self.dir + "/c.json"]}
 
     def test_every_command_that_takes_an_address_trips_it(self):
         action = next(a for a in _build_parser(None)._actions if a.dest == "cmd")
@@ -45,7 +54,8 @@ class LoopbackGuardTest(unittest.TestCase):
         self.assertEqual(live, set(commands))
         for name, words in commands.items():
             with self.subTest(command=name), \
-                 mock.patch.dict(os.environ, {"X32SCENE_IP": ELSEWHERE, "X32SCENE_TIMEOUT": "0.05"}), \
+                 mock.patch.dict(os.environ, {"X32SCENE_IP": ELSEWHERE, "X32SCENE_TIMEOUT": "0.05",
+                                              "X32SCENE_UNDO": self.dir + "/undo"}), \
                  contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
                 with self.assertRaisesRegex(LeftThisMachine, ELSEWHERE):
                     main([name, *words])

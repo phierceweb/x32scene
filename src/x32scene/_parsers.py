@@ -10,7 +10,7 @@ from . import __version__
 from .services.scopes import SCOPES
 from .services.validate import KINDS
 from ._parsers_edit import _add_edits, _choice
-from ._parsers_live import _add_live, _timeout_default
+from ._parsers_live import _add_live, _add_scene, _timeout_default
 from ._parsers_night import _add_night
 from ._parsers_routing import _add_fx_routing
 from .model import slot_number
@@ -65,7 +65,8 @@ DESCRIPTION = ("Read, diff and edit Behringer X32 / M32 scene, snippet and prese
                "is the full reference.")
 
 
-def _build_parser(description: str | None) -> argparse.ArgumentParser:
+def _build_parser(description: str | None, *, desk: bool = False) -> argparse.ArgumentParser:
+    """The parser; with ``desk``, the one whose read-outs take ``--desk`` and no SCENE."""
     p = argparse.ArgumentParser(prog="x32scene", description=description)
     p.add_argument("--version", action="version", version=f"x32scene {__version__}")
     p.add_argument("--kind", **_choice(*KINDS),
@@ -82,12 +83,16 @@ def _build_parser(description: str | None) -> argparse.ArgumentParser:
     timeout_default = _timeout_default()
     console_help = ("console model, e.g. X32RACK or \"X32 Rack\", for its main output jack "
                     "count (or set X32SCENE_CONSOLE)")
+
+    def scene(s) -> None:
+        _add_scene(s, timeout_default, desk=desk)
+
     for name in ("info", "buses", "explain"):
         s = sub.add_parser(name, help=_VIEW_HELP[name])
-        s.add_argument("scene")
+        scene(s)
         s.add_argument("--json", action="store_true")
     s = sub.add_parser("ports", help="outputs -> source per bank; a sidecar adds jack/wearer")
-    s.add_argument("scene")
+    scene(s)
     s.add_argument("--bank", **_choice(*OUTPUT_BANKS, "all"), default="main")
     s.add_argument("--config", default=config_default,
                    help="preflight config, read for monitor.physical_outputs "
@@ -97,26 +102,26 @@ def _build_parser(description: str | None) -> argparse.ArgumentParser:
     s.add_argument("--json", action="store_true")
     s = sub.add_parser("console", help="the console-wide settings in words: monitor, talkback, "
                                        "oscillator, recorder, DP48, delays, iQ, user assign")
-    s.add_argument("scene")
+    scene(s)
     s.add_argument("--json", action="store_true")
     for name in ("inputs", "record-map", "fx", "dca"):
         s = sub.add_parser(name, help=_VIEW_HELP[name])
-        s.add_argument("scene")
+        scene(s)
         s.add_argument("--json", action="store_true")
     s = sub.add_parser("iem", help="one monitor bus: the sends feeding it, loud to quiet")
-    s.add_argument("scene")
+    scene(s)
     s.add_argument("bus", type=int, choices=range(1, 17), metavar="BUS",
                    help="mix bus 1-16")
     s.add_argument("--json", action="store_true")
     s = sub.add_parser("report", help="the scene as a markdown snapshot")
-    s.add_argument("scene")
+    scene(s)
     s.add_argument("--config", default=config_default,
                    help="preflight config, read for monitor.physical_outputs "
                         "(or set X32SCENE_CONFIG)")
     s.add_argument("--stage", default=stage_default, help=stage_help)
     s.add_argument("--console", default=console_default, metavar="MODEL", help=console_help)
     s = sub.add_parser("iem-matrix", help="every monitor mix at once: senders x buses")
-    s.add_argument("scene")
+    scene(s)
     s.add_argument("--buses", type=_bus_list, default=None, metavar="1,3,9",
                    help="columns (default: every bus that is not an FX send)")
     s.add_argument("--all", action="store_true", help="every send strip, silent ones too")
@@ -212,7 +217,7 @@ def _build_parser(description: str | None) -> argparse.ArgumentParser:
     s = sub.add_parser("preflight",
                        help="check a scene against the documented rig (FAIL/WARN report), "
                             "or write that config from the scene")
-    s.add_argument("scene")
+    scene(s)
     # env defaults live apart so --regenerate can refuse only flags actually typed
     s.set_defaults(config_env=config_default, stage_env=stage_default)
     s.add_argument("--config", help="expected-config JSON, or set X32SCENE_CONFIG "

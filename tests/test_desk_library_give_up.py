@@ -7,6 +7,7 @@ import unittest
 from tests.test_desk_absent_paths import PREFS, Fading
 from x32scene.services import desk as D
 from x32scene.services.osc import OscError
+from x32scene.services.osc_pull import WINDOW
 
 
 class LibraryGiveUpTest(unittest.TestCase):
@@ -18,7 +19,7 @@ class LibraryGiveUpTest(unittest.TestCase):
                 D.read_desk("127.0.0.1", port=desk.port, timeout=0.05)
             elapsed = time.monotonic() - started
             asked = desk.received.count("/node")
-        self.assertLess(asked, before_library + 50 + 40)
+        self.assertLess(asked, before_library + 50 + 2 * WINDOW + 40)
         self.assertLess(elapsed, 3.0)
         self.assertIn("in a row", str(cm.exception))
 

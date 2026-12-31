@@ -35,14 +35,14 @@ GROUP = "the group that was given, and not one the band has besides"
 EVERY = ("row", "base", "other", "nowhere", "written", "built", "added", "leaves", BESIDE)
 RUNS = {   # way, settled before -> of nights 0 to 119 the fewest that reach what any does, besides ``EVERY`` this
     ("copy", True): ((17, 42, 67, 86, 104), ("own", "unchanged", EFFECT, GROUP, HALF, OFF, PATCH, STEP)),
-    ("copy", False): ((28, 52, 71, 72, 79, 94, 112, 119),
+    ("copy", False): ((23, 28, 52, 71, 72, 79, 119),
                       ("unsettled", "protected", "pairs", "unchanged", EFFECT, GROUP, HALF, PATCH, STEP)),
     ("edit", True): ((6, 23, 24, 38, 54, 90, 98, 99, 101),
                      ("refused by a scene", "unchanged", GROUP, HALF, PATCH, PATCHED, SLOT, STEP)),
-    ("edit", False): ((11, 29, 62, 67, 79, 88, 91, 105),
+    ("edit", False): ((11, 29, 49, 62, 79, 85, 101, 105),
                       ("unsettled", "own", "protected", "refused by a scene", "unchanged", EFFECT, GROUP, STEP)),
-    ("plan", True): ((6, 18, 51, 71, 95), ("own", "refused by a scene", "unchanged", HALF, OFF)),
-    ("plan", False): ((36, 55, 64, 67), ("unsettled", "refused by a scene", HALF, OFF)),
+    ("plan", True): ((6, 18, 51, 71, 95), ("own", "refused by a scene", "unchanged", HALF, OFF, STEP)),
+    ("plan", False): ((36, 63, 67, 95, 104), ("unsettled", "refused by a scene", HALF, OFF, STEP)),
 }
 STAMP = r"\d{4}-\d\d-\d\d \d{6}"
 
@@ -135,7 +135,7 @@ class ShowEditGeneratedTest(SetupCase):
         self.assertEqual(rc, 0, out)
         self.assertEqual("unsettled before this change, and still: " in out, any(now))
         changed = {name: scene for name, scene in made.items() if scene.dump() != scenes[name].dump()}
-        self.assertEqual({re.fullmatch(rf"(\S+) {STAMP}\.scn", path.name)[1]: text for path, text in new.items()},
+        self.assertEqual({re.fullmatch(rf"(\S+) {STAMP} edit\.scn", path.name)[1]: text for path, text in new.items()},
                          {name: scene.dump() for name, scene in changed.items()})
         self.assertEqual({path.parent for path in new}, {typed.folder / typed.pulls} if new else set())
         self.seen["written"] += bool(new)

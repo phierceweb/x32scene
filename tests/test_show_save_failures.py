@@ -9,7 +9,7 @@ from unittest import mock
 
 from tests.night_bands import BLUE_LEAVES, PLAN, RED_LEAVES, blue
 from tests.show_desk import ROOT, ShowDesk
-from tests.test_show_save import SaveCase
+from tests.save_case import SaveCase
 from x32scene.orchestrators.show_night import pull_path
 from x32scene.services import desk_show
 from x32scene.services.buslink import set_bus_link

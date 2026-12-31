@@ -137,7 +137,7 @@ class FakeConsoleTest(unittest.TestCase):
         self.assertEqual(list(asked), ["/ch/01/config", "/ch/99/nope", "/ch/01/eq/1"])
         stamps = [before, *asked.values(), time.monotonic()]
         self.assertEqual(stamps, sorted(stamps))
-        self.assertGreaterEqual(asked["/ch/01/eq/1"] - asked["/ch/99/nope"], 0.4)  # not the retry
+        self.assertLess(asked["/ch/99/nope"] - before, 0.15)   # not the retry, 0.2 s later at the soonest
 
     def test_pull_scene_like_reference(self):
         ref = Scene.parse('#4.0# "REF" "" %000000000 1\n'

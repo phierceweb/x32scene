@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from pw_foundation.utils.env import resolve_str
 
-from ._parsers_live import TIMEOUT_HELP, _from_env, _seconds, _timeout
+from ._parsers_live import TIMEOUT_HELP, _from_env, _keeps_runs, _passes, _seconds, _timeout
 
 
 def _settle(s: str) -> float:
@@ -15,7 +15,12 @@ def _plan(s) -> None:
     s.add_argument("plan", metavar="PLAN", help="show plan JSON (start from config/example-show.json)")
 
 
-def _desk(s, timeout_default: float) -> None:
+def _note(how: str = "") -> str:
+    return f"That this ran{how} is kept, for undo to stop at,"
+
+
+def _desk(s, timeout_default: float, how: str = "") -> None:
+    _keeps_runs(s, _note(how))
     s.add_argument("--ip", default=resolve_str(None, "X32SCENE_IP", default=None),
                    help="console IP (or set X32SCENE_IP)")
     s.add_argument("--timeout", type=_timeout, default=timeout_default, help=TIMEOUT_HELP)
@@ -59,6 +64,20 @@ def _add_night(sub, timeout_default: float) -> None:
                         "and the base, less the --from one)")
     s.add_argument("--dry-run", action="store_true",
                    help="make the change and say what it would do; write nothing")
+    s.add_argument("--up", metavar="BAND",
+                   help="BAND is on the desk: make the change on its mix too, heard at once, and "
+                        "then in the files (with --edit or --from; needs --ip)")
+    s.add_argument("--careful", action="store_true",
+                   help="with --up: write head amps, patch lines and what lets a muted strip be heard")
+    s.add_argument("--anyway", action="store_true",
+                   help="with --up: even when the desk looks like another band, or row 1 alone, more "
+                        "than BAND")
+    s.add_argument("--passes", type=_passes, metavar="N",
+                   help="with --up: at most N rounds of writing and reading back (1-10, default 3)")
+    s.add_argument("--ip", help="with --up: console IP (or set X32SCENE_IP)")
+    s.add_argument("--timeout", type=_timeout, help=f"with --up: {TIMEOUT_HELP}")
+    s.set_defaults(desk_ip=resolve_str(None, "X32SCENE_IP", default=None), desk_timeout=timeout_default)
+    _keeps_runs(s, _note(" with --up"))
     s = sub.add_parser("show-push",
                        help="put a show plan's night into the desk's show memory, fire every row "
                             "to prove it and put the mix back; the whole mix moves meanwhile, mutes "
@@ -73,15 +92,21 @@ def _add_night(sub, timeout_default: float) -> None:
                    help="read the desk's show and say what a push would do; write nothing")
     s = sub.add_parser("show-save",
                        help="save what the desk holds into the slots cut from one band, and as that "
-                            "band's newest scene; the mix is not touched")
+                            "band's newest scene; without --bring the mix is not touched")
     _plan(s)
     s.add_argument("band", metavar="BAND", help="a band of the plan, or base for row 1's scene")
-    _desk(s, timeout_default)
+    _desk(s, timeout_default, " with --bring")
     s.add_argument("--anyway", action="store_true",
-                   help="save even when the desk looks like another band more than BAND")
+                   help="save even when the desk looks like another band, row 1 alone, or BAND with "
+                        "one of its rows never fired, more than BAND, or does not have a change made "
+                        "for BAND's rows")
+    s.add_argument("--bring", action="store_true",
+                   help="first write to the desk what show-edit changed for BAND's rows and it does "
+                        "not have, heard at once")
     s = sub.add_parser("show-go",
-                       help="fire a band's rows on the desk, and say whether each landed and what "
-                            "else the desk still holds")
+                       help="fire a band's rows on the desk, bring what show-edit changed since their "
+                            "slots were saved, and say whether each landed and what else the desk "
+                            "still holds")
     _plan(s)
     s.add_argument("band", metavar="BAND", help="a band of the plan")
     _desk(s, timeout_default)

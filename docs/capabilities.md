@@ -26,19 +26,25 @@ what the desk does with them.
 
 ## Table of contents
 
-- [Read a scene](#read-a-scene)
-- [Compare and track](#compare-and-track)
-- [Edit one thing](#edit-one-thing)
-- [Carry things between scenes](#carry-things-between-scenes)
-- [Change the desk without loading a whole scene](#change-the-desk-without-loading-a-whole-scene)
-- [Describe a whole night](#describe-a-whole-night)
-- [Several bands on one desk](#several-bands-on-one-desk)
-- [Check a scene before a gig](#check-a-scene-before-a-gig)
-- [The live desk (read-only)](#the-live-desk-read-only)
-- [Getting a file onto the desk](#getting-a-file-onto-the-desk)
+- [On files](#on-files)
+  - [Read a scene](#read-a-scene)
+  - [Compare and track](#compare-and-track)
+  - [Edit one thing](#edit-one-thing)
+  - [Carry things between scenes](#carry-things-between-scenes)
+  - [Change the desk without loading a whole scene](#change-the-desk-without-loading-a-whole-scene)
+  - [Describe a whole night](#describe-a-whole-night)
+  - [Several bands on one desk](#several-bands-on-one-desk)
+  - [Check a scene before a gig](#check-a-scene-before-a-gig)
+- [On the running desk](#on-the-running-desk)
+  - [Read the running desk](#read-the-running-desk)
+  - [Getting a file onto the desk](#getting-a-file-onto-the-desk)
+  - [Changing the running desk](#changing-the-running-desk)
+  - [A night in the desk's show memory](#a-night-in-the-desks-show-memory)
 - [What it does not do](#what-it-does-not-do)
 
-## Read a scene
+## On files
+
+### Read a scene
 
 | Command | Answers |
 |---|---|
@@ -59,7 +65,7 @@ what the desk does with them.
 | `show FILE.shw` | a show index: each cue and what it recalls, each scene's safes, each snippet's filters |
 | `vocab routing\|taps\|sources` | the words the console accepts, for typing edits |
 
-## Compare and track
+### Compare and track
 
 | Command | Answers |
 |---|---|
@@ -67,9 +73,10 @@ what the desk does with them.
 | `history PATH…` | one path's timeline across a dated scene library |
 | `audit DIR` | structural invariants across a whole library, and where the record patch changed |
 | `presets-diff DIR SCENE` | which channel presets in a folder no longer match the channel they are named for, path by path; exit 1 when one drifts or cannot be read |
-| `live-diff SCENE` | the running desk against a file |
 
-## Edit one thing
+`live-diff` compares with the desk itself: [below](#read-the-running-desk).
+
+### Edit one thing
 
 Every edit writes a new file and reports exactly what it wrote. The strip editors take a
 strip — a channel number or a path like `/bus/01` — and mirror to the partner of a
@@ -98,7 +105,7 @@ bank or a second scene.
 | `swap-strips A B`, `move-strip FROM --to TO`, `reorder-strips FROM:TO…` | channel strips to new positions: every line of a strip travels, and the direct-out taps, channel links and user-assign controls that name a moved channel follow it, each rewrite listed. All-or-nothing, and refused when a linked pair would split or reverse, a key source names a moving channel (not yet desk-verified as a channel), or an automix group would cross channels 1–8; scenes only, not snippets or shows |
 | `port-iem` | one scene's output routing onto another |
 
-## Carry things between scenes
+### Carry things between scenes
 
 | Command | Does |
 |---|---|
@@ -107,7 +114,7 @@ bank or a second scene.
 | `extract-fx` / `apply-fx` | an effect slot as a `.efx`, loaded into any slot |
 | `extract-routing` / `apply-routing` | the routing banks as a `.rou`, loaded whole or per bank |
 
-## Change the desk without loading a whole scene
+### Change the desk without loading a whole scene
 
 A **snippet** is recalled in place: only the lines it carries change. `snippet` writes one
 three ways:
@@ -125,7 +132,7 @@ three ways:
 The header's filter masks are derived from the body, so a fader edit is one line under one
 filter, and a bus mix is the bus and its sends and nothing else.
 
-## Describe a whole night
+### Describe a whole night
 
 `band-setup TEMPLATE PLAN.json -o OUT.scn [--snippet OUT.snp]` applies one JSON plan:
 title, channel names, presets, head amps, faders and mutes, per-channel low cut / EQ /
@@ -140,7 +147,7 @@ writes the same change as a snippet. Every section, and the rules a plan must sa
 `show-build -o DIR --name NAME --scene … --snippet … --cue "1 Opener scene=0 snippet=1"`
 writes a show — the index plus its companion files — in the shape X32-Edit imports.
 
-## Several bands on one desk
+### Several bands on one desk
 
 A changeover by snippets leaves on the desk whatever the next band's snippets do not write: a
 fader, a mute, a send the last band set. One [show plan](show-plan.md) names a base scene, each
@@ -149,12 +156,12 @@ band's own scene, and the cues with the filter each is cut by; these work from i
 | Command | Does |
 |---|---|
 | `show-setup PLAN -o DIR` | cuts each band's cues from its own scene and writes the show X32-Edit imports, each band's finished state as a scene, and a page for the desk. Nothing is written while one band would leave a line in another that the plan does not accept, a cue splits a pair the base links, or a cue carries a line the plan protects: the report says which, strip by strip, with the filter that would carry it |
-| `show-edit PLAN` | makes one change in the scene behind every band and in the base: lines copied from one band, edit commands, or a band plan. Each scene is written as a new file, and the report says which row brings each changed line to the desk, or that none does |
-| `show-push PLAN` | puts that show into the desk's own scene, snippet and cue slots, fires every row and reads the whole desk after each to prove it, then puts the mix back as it was |
-| `show-save PLAN BAND` | after a soundcheck, saves the band's slots from the desk and the whole desk as that band's newest scene, and tells what the desk holds that its rows would not bring back |
-| `show-go PLAN BAND` | fires the band's rows, reads the desk back, and names what did not land, what another band left and what was moved by hand |
+| `show-edit PLAN` | makes one change in the scene behind every band and in the base: lines copied from one band, edit commands, or a band plan. Each scene is written as a new file, and the report says which row brings each changed line to the desk, or that none does. |
 
-## Check a scene before a gig
+The night then goes onto the desk itself, and `show-edit` can change the band that is on it:
+[below](#a-night-in-the-desks-show-memory).
+
+### Check a scene before a gig
 
 | Command | Checks |
 |---|---|
@@ -164,36 +171,42 @@ band's own scene, and the cues with the filter each is cut by; these work from i
 | `audit DIR` | a library's structural invariants |
 | `show FILE.shw --check` | a show's cue list: every cue's scene and snippet slot is in the index, and every slot's companion file is beside the `.shw`, has its kind's shape and, for a snippet, the header the index copies; `FAIL` exits 1 |
 
-## The live desk (read-only)
+## On the running desk
+
+[desk.md](desk.md) tells what each of these does, what stops a write and how to put it back.
+
+### Read the running desk
 
 | Command | Reads |
 |---|---|
-| `pull REFERENCE -o OUT.scn` | the running desk's state into a scene file, so every command above works on the live desk |
+| `pull -o OUT.scn` | the running desk's state into a scene file, so every command above works on the live desk |
+| `live-diff SCENE` | the running desk against a file |
+| a read-out or `preflight` with `--desk` | the same command on the running desk, with no file between |
 | `desk` | who the desk is, what it is doing (selected strip, solo, USB recorder, expansion card), the preferences that matter for a show, and every occupied scene, snippet, cue and preset slot with its header decoded |
 | `meters [inputs\|buses\|outputs\|sends\|fx\|monitor\|recorder]` | each slot's peak over a short window, in dBFS, named from a scene |
 | `watch REFERENCE` | a timestamped log of every change made on the desk while it runs — by the surface or another client — each moved field named, then the net change against the start; `--snippet` saves that net change as a snippet |
 
 Nothing here writes to the desk; `watch` only subscribes to its change reports
-(`/xremote`). Four commands do: `load` writes a file's lines ([below](#getting-a-file-onto-the-desk)),
-and `show-push`, `show-save` and `show-go` write a night into the desk's show memory, save a
-band's slots and fire its rows ([above](#several-bands-on-one-desk)).
+(`/xremote`). Seven commands do: `load` writes a file's lines ([below](#getting-a-file-onto-the-desk)),
+`live` an edit's and `undo` puts back either's ([below](#changing-the-running-desk)),
+and `show-push`, `show-save`, `show-go` and `show-edit --up` write a night into the desk's show
+memory, save a band's slots, fire its rows and make a change on its mix ([below](#a-night-in-the-desks-show-memory)).
 
-## Getting a file onto the desk
+### Getting a file onto the desk
 
 - A `.scn`, `.snp`, `.chn`, `.efx` or `.rou` on a USB stick loads from the desk's own
   Scenes, Library and Utility pages. That is the path that honours a snippet's header
   masks and a preset's recall scope on the desk itself.
 - X32-Edit imports the same files and its **Load** buttons push them from the computer:
   see [console-behavior.md](console-behavior.md#getting-a-file-onto-the-desk).
-- `load FILE` writes a `.scn` or `.snp` from here, line by line over OSC, then reads those
-  paths back and writes again what still differs, three passes by default. A line can go
-  missing on the way — over Wi-Fi, X32-Edit's Load left a few sends unwritten per pass —
-  so nothing is believed until it is read back; exit 1 names the lines the desk answers
-  with another value. A channel's gate, compressor, EQ or low-cut value the desk keeps on its
-  nearest step (`200.0` as `202.3`) counts as held and is listed
-  ([format.md](format.md#the-steps-the-desk-keeps) names the fields). It writes only what a
-  scene or snippet carries, and refuses a file whose own header marks a group safe or leaves a
-  line outside its masks, since a recall would skip those.
+- `load FILE` writes a `.scn` or `.snp` from here, line by line over OSC, then reads those paths
+  back and writes again what still differs, three passes by default. A line can go missing on the
+  way — over Wi-Fi, X32-Edit's Load left a few sends unwritten per pass — so nothing is believed
+  until it is read back; exit 1 names the lines the desk answers with another value. A value the
+  desk keeps on its nearest step (`200.0` as `202.3`) counts as held and is listed
+  ([format.md](format.md#the-steps-the-desk-keeps) names the fields). It writes only what a scene or
+  snippet carries, and refuses a file whose own header marks a group safe or leaves a line outside
+  its masks, since a recall would skip those.
 - `load --dry-run` reads the desk, writes nothing and prints what a load would write, with
   the head-amp changes and the strips whose `mix/on` goes from OFF to ON first.
 - `load --keep-bus N` loads a file but leaves one mix as the desk holds it, both sides of
@@ -201,6 +214,30 @@ band's slots and fire its rows ([above](#several-bands-on-one-desk)).
   either running order of a night, and a mix tweaked live survives the changeover.
 - Either way: load-test, save the desk's state back, and `diff`. The desk snaps some
   values to its own grid; the diff shows exactly what it kept.
+
+### Changing the running desk
+
+- `live "set-fader 5 -3"` makes any edit command that `snippet --edit` takes on the desk as it is:
+  it reads the whole desk, makes the edit on that copy, link rules included, writes the lines that
+  differ and reads the desk again, so what else moved is told.
+- It stops before writing a head amp, a patch line or one that lets a muted strip be heard, until
+  `--careful` is given, and when a line it is to write moves meanwhile. `--dry-run` shows what would
+  change.
+- `undo` puts back the lines the last `live` or `load` wrote, as the desk held them before, and
+  again those of the run before. It stops at a line that is neither as that run wrote it nor as it
+  was before.
+
+### A night in the desk's show memory
+
+These take the show plan of [several bands on one desk](#several-bands-on-one-desk);
+[show-plan.md](show-plan.md#on-the-desk) has the steps of each.
+
+| Command | Does |
+|---|---|
+| `show-push PLAN` | puts that show into the desk's own scene, snippet and cue slots, fires every row and reads the whole desk after each to prove it, then puts the mix back as it was |
+| `show-save PLAN BAND` | after a soundcheck, saves the band's slots from the desk and the whole desk as that band's newest scene, and tells what the desk holds that its rows would not bring back. Stops when the desk looks like another band, a row was never fired, or a change in the band's files has not reached the desk, which `--bring` puts there |
+| `show-go PLAN BAND` | fires the band's rows, reads the desk back, brings what `show-edit` changed since the slots were saved, and names what did not land, what another band left and what was moved by hand |
+| `show-edit PLAN --up BAND` | makes the change on the desk too, for the band whose mix is on it |
 
 ## What it does not do
 

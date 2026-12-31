@@ -55,6 +55,7 @@ class ShowDesk(Desk):
             f"{kind}/{n:03d}": list(row) for kind, row in EMPTY.items() for n in range(100)}
         self.held: dict[str, Scene] = {}
         self.meddle = meddle
+        self.current = 0   # the place of the cue list's row fired last
         self.received: list[tuple[str, list]] = []
 
     def scene(self) -> Scene:
@@ -87,6 +88,7 @@ class ShowDesk(Desk):
         if addr == "/save":
             self.reply(client, addr, [args[0], self.save(*args)])
         elif addr == "/-action/gocue":
+            self.current = args[0]
             self.fire(args[0])
         elif addr == f"{ROOT}show/name":
             self.memory["show"][0] = args[0]
@@ -95,6 +97,8 @@ class ShowDesk(Desk):
             self.memory[slot][FIELDS[slot[:-4]].index(field)] = args[0]
         elif addr == "/node" and "/" + args[0] in self.lacks:
             return
+        elif addr == "/node" and args[0] == "-show/prepos/current":
+            self.reply(client, "node", [f"/-show/prepos/current {self.current}\n"])
         elif addr == "/node" and (slot := f"/{args[0]}".removeprefix(ROOT)) in self.memory:
             self.reply(client, "node", [self.line(slot) + "\n"])
         elif addr == "/node" and (ln := self.one_field("/" + args[0])) is not None:

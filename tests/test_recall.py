@@ -155,6 +155,23 @@ class DiffersTest(unittest.TestCase):
         self.assertEqual(differs(want, self.desk(self.EQ.format("+1.10"))), [])
         self.assertEqual(differs(want, self.desk(self.EQ.format("+1.00"))), [])
 
+    def test_a_fader_and_an_odd_pan_on_their_steps_are_no_difference(self):
+        want = self.desk("/ch/01/mix ON -33.0 ON +33 OFF -7.9", "/ch/01/mix/01 ON -7.9 -7 PRE 0", "/dca/1 ON -33.0")
+        for pan, sent in (("+32", "-6"), ("+34", "-8")):
+            desk = self.desk(f"/ch/01/mix ON -32.9 ON {pan} OFF -8.0", f"/ch/01/mix/01 ON -8.0 {sent} PRE 0", "/dca/1 ON -32.9")
+            self.assertEqual(differs(want, desk), [])
+        moved = self.desk("/ch/01/mix ON -32.9 ON +36 OFF -8.0", "/ch/01/mix/01 ON -8.0 -4 PRE 0", "/dca/1 ON -32.7")
+        self.assertEqual([c.path for c in differs(want, moved)], ["/ch/01/mix/pan", "/ch/01/mix/01", "/dca/1/fader"])
+
+    def test_two_values_the_desk_can_keep_as_one_are_the_same(self):
+        for path, a, b, one in (("/ch/01/mix/pan", "+33", "+32", True), ("/ch/01/mix/pan", "+34", "+33", True),
+                                ("/ch/01/mix/pan", "+32", "+34", False), ("/ch/01/mix/pan", "+31", "+35", False),
+                                ("/ch/01/mix/pan", "+31", "+33", True), ("/ch/01/mix/fader", "-33.0", "-32.9", True),
+                                ("/ch/01/mix/fader", "-90", "-oo", True), ("/ch/01/mix/on", "ON", "OFF", False)):
+            with self.subTest(path=path, a=a, b=b):
+                self.assertEqual((same(path, [a], [b]), same(path, [b], [a])), (one, one))
+        self.assertFalse(same("/ch/01/mix/01", ["ON", "-8.0"], ["ON", "-8.0", "+0"]))
+
     def test_another_value_is_a_difference_wanted_first(self):
         want, desk = self.EQ.format("+1.10"), self.EQ.format("+1.25")
         self.assertEqual(differs(self.desk(want), self.desk(desk)),

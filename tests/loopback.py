@@ -1,10 +1,13 @@
 """Keeps the suite on this machine: ``guard``, put on as the ``tests`` package is imported, ends a
 test that sends a packet, or asks for a name, that is not this machine's."""
 
+import atexit
 import functools
 import ipaddress
 import os
+import shutil
 import socket
+import tempfile
 
 
 class LeftThisMachine(BaseException):
@@ -41,6 +44,9 @@ def _with_name(lookup):
 
 def guard() -> None:
     os.environ.pop("X32SCENE_IP", None)   # a child process is not guarded, so is given no address
+    # kept runs go in a folder of each process's own: in a shared one they push each other out
+    folder = os.environ["X32SCENE_UNDO"] = tempfile.mkdtemp(prefix="x32scene-undo-")
+    atexit.register(shutil.rmtree, folder, True)
     for name in ("sendto", "sendmsg", "connect", "connect_ex"):
         setattr(socket.socket, name, _with_address(getattr(socket.socket, name)))
     for name in ("gethostbyname", "gethostbyname_ex", "getaddrinfo"):

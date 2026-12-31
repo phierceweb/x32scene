@@ -10,7 +10,7 @@ from pathlib import Path
 from tests.night_bands import BLUE_LEAVES, PLAN, RED_LEAVES, base, blue, red, write_plan
 from x32scene import Scene
 from x32scene.orchestrators._plan_files import load_plan
-from x32scene.orchestrators.show_night import build_night
+from x32scene.orchestrators.show_night import build_night, edited
 from x32scene.services.changeover import reference
 from x32scene.services.load import refuse_unloadable
 from x32scene.services.recall import as_written
@@ -54,6 +54,11 @@ class SourceTest(NightCase):
         self.assertEqual(night.base.scene.get("/ch/01/mix").args[1], "-14.0")
         self.assertEqual((str(night.bands["red"].source.path), night.bands["red"].source.pulled),
                          (os.path.join(self.dir, "red.scn"), False))
+
+    def test_a_file_show_edit_made_is_told_by_the_end_of_its_name(self):
+        for name, made in (("edit 2026-12-30 010203.scn", False), ("edit 2026-12-30 010203 edit.scn", True),
+                           ("credits edit.scn", False)):
+            self.assertEqual(edited(Path(name)), made, name)
 
     def test_a_file_that_is_not_named_as_a_pull_of_the_key_is_passed_over(self):
         for name in ("blue 2026-03-02 0900.scn", "_found 2026-03-02 090000.scn",

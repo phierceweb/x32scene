@@ -1,7 +1,9 @@
 """Doc-sync gates: every subcommand has a row in `docs/cli.md`, each flag is in its own
 command's rows, in the command or the Flags cell, and no row names a flag its command lacks;
 `docs/README.md` indexes every doc;
-relative links resolve, and a `#fragment` to a heading by GitHub's anchor rules."""
+relative links resolve, and a `#fragment` to a heading by GitHub's anchor rules; a contents list
+holds every heading; `docs/desk.md` names every command that reaches the desk, and those
+commands' rows in `docs/cli.md` stay short and link to where each is told."""
 
 from __future__ import annotations
 
@@ -37,11 +39,14 @@ def _rows() -> dict[str, list[str]]:
     return rows
 
 
+def _cells(line: str) -> list[str]:
+    return [c.strip() for c in re.split(r"(?<!\\)\|", line)[1:-1]]
+
+
 def _flag_cells(lines: list[str]) -> str:
     """Where rows document a flag: the command cell and the Flags cell, not the prose
     between them."""
-    cells = [[c.strip() for c in re.split(r"(?<!\\)\|", line)[1:-1]] for line in lines]
-    return "\n".join(f"{c[0]}\n{c[-1]}" for c in cells)
+    return "\n".join(f"{c[0]}\n{c[-1]}" for c in map(_cells, lines))
 
 
 def _names(text: str, flag: str) -> bool:
@@ -115,6 +120,32 @@ def test_cli_md_invents_no_flags():
     assert not bad, f"docs/cli.md documents flags that do not exist: {sorted(set(bad))}"
 
 
+def _reaching_the_desk() -> set[str]:
+    return {name for name, sp in _subparsers().items() if "--ip" in _long_flags(sp)}
+
+
+def test_desk_md_names_every_command_that_reaches_the_desk():
+    desk = DOCS / "desk.md"
+    text = desk.read_text() if desk.exists() else ""
+    missing = sorted(name for name in _reaching_the_desk() if not re.search(rf"`{name}[ `]", text))
+    assert not missing, f"not named in docs/desk.md: {missing}"
+
+
+def test_a_desk_commands_row_is_short_and_links_to_where_it_is_told():
+    """The rows of the commands that do nothing without a desk. `show-edit` works on files, and a
+    read-out has its row with the files."""
+    real = _subparsers()
+    names = {n for n in _reaching_the_desk() if "--desk" not in _long_flags(real[n])} - {"show-edit"}
+    half = CLI_MD.read_text().partition("\n## On the running desk\n")[2].partition("\n## ")[0]
+    told = {name: _cells(line)[1] for name, lines in _rows().items() for line in lines if line in half}
+    assert set(told) == names
+    long = {name: len(cell) for name, cell in told.items() if len(cell) > 400}
+    assert not long, f"over 400 characters in docs/cli.md, so its words belong on the page it links: {long}"
+    unlinked = [name for name, cell in told.items()
+                if not re.search(r"\]\((desk|show-plan)\.md#[^)]+\)$", cell)]
+    assert not unlinked, f"no link at the end of its row in docs/cli.md: {unlinked}"
+
+
 def test_docs_index_lists_every_doc():
     index = (DOCS / "README.md").read_text()
     missing = [p.name for p in sorted(DOCS.glob("*.md"))
@@ -127,20 +158,25 @@ def _anchor(heading: str) -> str:
     return re.sub(r"[^\w\- ]", "", heading.strip().lower()).replace(" ", "-")
 
 
-def _anchors(doc: Path) -> set[str]:
-    """Every heading's anchor outside code fences; a repeated one gains `-1`, `-2`, as on GitHub."""
-    anchors: set[str] = set()
+def _headings(doc: Path) -> list[tuple[int, str]]:
+    """Each heading's level and anchor outside code fences; a repeated one gains `-1`, `-2`, as on
+    GitHub."""
+    found: list[tuple[int, str]] = []
     seen: dict[str, int] = {}
     fenced = False
     for ln in doc.read_text().splitlines():
         if ln.lstrip().startswith(("```", "~~~")):
             fenced = not fenced
-        m = None if fenced else re.match(r"#{1,6}\s+(.+)$", ln)
+        m = None if fenced else re.match(r"(#{1,6})\s+(.+)$", ln)
         if m:
-            slug = _anchor(m.group(1))
+            slug = _anchor(m.group(2))
             n = seen[slug] = seen.get(slug, -1) + 1
-            anchors.add(f"{slug}-{n}" if n else slug)
-    return anchors
+            found.append((len(m.group(1)), f"{slug}-{n}" if n else slug))
+    return found
+
+
+def _anchors(doc: Path) -> set[str]:
+    return {slug for _, slug in _headings(doc)}
 
 
 _TOC_DOCS = [p for p in sorted(DOCS.glob("*.md")) if "## Table of contents" in p.read_text()]
@@ -159,6 +195,16 @@ def test_table_of_contents_anchors_resolve(doc):
         if m and m.group(2) not in anchors:
             dead.append(m.group(2))
     assert not dead, f"{doc.name}: table-of-contents anchors match no heading: {dead}"
+
+
+@pytest.mark.parametrize("doc", _TOC_DOCS, ids=lambda p: p.name)
+def test_a_contents_list_holds_every_heading(doc):
+    """Every `##` heading, and every `###` one too where the list is nested."""
+    listed = doc.read_text().partition("\n## Table of contents\n")[2].partition("\n## ")[0]
+    items = re.findall(r"^( *)- \[.+\]\(#(.+)\)$", listed, re.M)
+    deepest = 3 if any(indent for indent, _ in items) else 2
+    want = [slug for level, slug in _headings(doc) if 2 <= level <= deepest and slug != "table-of-contents"]
+    assert [slug for _, slug in items] == want
 
 
 @pytest.mark.parametrize("doc", sorted(DOCS.glob("*.md")), ids=lambda p: p.name)

@@ -249,9 +249,9 @@ Frequencies use **"k" notation above 1 kHz**, where `k` replaces the decimal poi
 
 ### The steps the desk keeps
 
-On a channel strip the desk keeps these fields on fixed steps and moves a value between two
-of them to the nearest, measured on the field's own scale; halfway between two steps goes
-up, as seen on `range` and `attack`.
+The desk keeps these fields on fixed steps, on every strip that has them, and moves a value
+between two of them to the nearest, measured on the field's own scale. Halfway between two steps
+goes up, as seen on a channel's `range` and `attack`; on a send or a pan `load` takes either.
 
 | Field | From | To | Steps | Scale | Printed as |
 |---|---|---|---|---|---|
@@ -266,10 +266,17 @@ up, as seen on `range` and `attack`.
 | EQ `gain` | −15 | 15 dB | 0.25 dB | linear | five characters, cut: `+4.75`, `+14.7` |
 | EQ `Q` | 10 | 0.3 | 72 values | log | `2.6`, `10` |
 | `/preamp` low-cut `freq` | 20 | 400 Hz | 101 values | log | `79` |
+| fader | `-oo` | +10 dB | 1024 values | the fader's travel | `-12.3`; under 0.1 dB from 0, `0.0` |
+| send level, to a bus or to the mono | `-oo` | +10 dB | 161 values | the fader's travel | `-6.5` |
+| pan and balance | -100 | +100 | 2 | linear | `+34` |
 
-The steps are published. Typed values across each range were written to a channel strip and
-read back on firmware 4.06, and every one matched. The published table also has steps for the
-other strips and for other fields, such as dynamics `mix`; `load` uses only the ones above.
+The fader's travel is four straight pieces: up to -60 dB over the first sixteenth, to -30 dB at a
+quarter, to -10 dB at half, and to +10 dB at the top.
+
+The steps are published. Typed values across each range of a channel's gate, dynamics, EQ, low cut,
+fader, send and pan were written and read back on firmware 4.06, and every one matched. An effect's parameters and
+the dynamics `mix` have steps too, which are not listed here and which `load` does not know: it says
+such a value is not held when the desk rounds it.
 
 ### Group membership
 

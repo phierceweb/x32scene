@@ -5,16 +5,19 @@ from __future__ import annotations
 import shlex
 from fnmatch import fnmatchcase
 
+from . import _views_waiting as _waiting
 from ._views_moves import moves_by_strip
 from ._views_night import and_list, blocking, carrying, leaves, pairs
 from ._views_show_desk import LABEL, labelled, place, step_lines
 from .model import Scene
+from .orchestrators._looks import Nearer, Other
 from .orchestrators._night_schema import BASE
-from .orchestrators.show_band import Ahead, Go, Gone, Nearer, Other, Resaved, Taken
+from .orchestrators.show_band import Ahead, Dropped, Go, Gone, Resaved, Taken
 from .orchestrators.show_desk import Kept
 from .orchestrators.show_night import Night, counted
 from .services.changeover import carrier
 from .services.diff import Change
+from .services.recall import untold
 from .services.strip_moves import strip_moves
 
 
@@ -39,7 +42,13 @@ def safes(words: list[str]) -> list[str]:
 
 
 def nearer(near: Nearer, night: Night, key: str, plan: str) -> list[str]:
-    """Why a save stops: the desk is not on the band it is asked to save."""
+    """Why a save stops: the desk is not on the band it is asked to save, or not on all of it."""
+    if near.row is not None:
+        then = f", then {_rows([row.number for row in near.again])} again" if near.again else ""
+        return [f'not saved: the desk looks like {key} with row {near.row.number} "{near.row.name}" never fired '
+                f"({near.off} of {counted(near.lines, 'line')} off) more than {key} ({near.own} off)",
+                f"fire row {near.row.number} at the desk{then}, over the mix it has, and save then;",
+                "--anyway saves the desk as it is"]
     like = f'row 1 "{night.plan.base_name}"' if near.key == BASE else near.key
     return [f"not saved: the desk looks like {like} ({near.off} of {counted(near.lines, 'line')} off) "
             f"more than {key} ({near.own} off)",
@@ -49,14 +58,19 @@ def nearer(near: Nearer, night: Night, key: str, plan: str) -> list[str]:
 
 def moving(changes: list[Change], pull: Scene) -> list[str]:
     """Why a save ends with no file: the desk moved under it."""
-    return ["", f"not finished: {counted(len(changes), 'line')} of what was saved moved meanwhile, so what "
-            "the slots hold is not known:",
-            *moves_by_strip(strip_moves(pull, changes), "at first"),
+    return ["", *_moved_meanwhile(changes, pull),
             "No file was written. Leave the desk alone for a few seconds and run show-save again."]
 
 
-def cmd_step(step: Resaved | Kept) -> None:
-    if isinstance(step, Kept):
+def _moved_meanwhile(changes: list[Change], pull: Scene) -> list[str]:
+    return [f"not finished: {counted(len(changes), 'line')} of what was saved moved meanwhile, so what "
+            "the slots hold is not known:", *moves_by_strip(strip_moves(pull, changes), "at first")]
+
+
+def cmd_step(step: Resaved | Dropped | Kept) -> None:
+    if isinstance(step, Dropped):
+        print("\n".join(_waiting.dropped(step)), flush=True)
+    elif isinstance(step, Kept):
         print(f"{'kept':<{LABEL}}the desk as it is in {step.path}", flush=True)
     else:
         change = f"{counted(step.changed, 'line')} changed" if step.changed else "as it was"
@@ -138,14 +152,25 @@ def _rows(numbers: list[int]) -> str:
     return f"row{'s' * (len(numbers) > 1)} {and_list([str(n) for n in numbers])}"
 
 
+def would_bring(go: Go) -> list[str]:
+    """The end of a dry run: what a slot holds is not known until its row is fired."""
+    more = ["a real run also writes, and saves in their slots, lines changed since those were saved"]
+    return [*(more if go.may_bring() else []), "dry run: nothing fired"]
+
+
 def firing(go: Go) -> str:
     return f"{'firing':<{LABEL}}{_rows([n for n, *_ in go.rows])}, then reading the desk back"
 
 
 def so_far(go: Go) -> str:
-    """Which rows were fired, for a command that ends before it has read the desk back."""
+    """What a ``show-go`` that ended early had done."""
     if not go.fired:
         return "nothing was fired"
+    if go.wrote:
+        saved = f"{_rows(go.saved)} {'were' if len(go.saved) > 1 else 'was'}" if go.saved else "no slot was"
+        return (f"{_rows(go.fired)} {'were' if len(go.fired) > 1 else 'was'} fired, "
+                f"{counted(len(go.wrote), 'line')} changed since written to the desk, and {saved} saved again: "
+                "run show-go again")
     done, rest = _rows(go.fired), [n for n, *_ in go.rows][len(go.fired):]
     were = "were" if len(go.fired) > 1 else "was"
     if not rest:
@@ -154,18 +179,25 @@ def so_far(go: Go) -> str:
             "run show-go again")
 
 
-def gone(done: Gone, night: Night, key: str, *, safes: bool) -> list[str]:
+def gone(done: Gone, night: Night, key: str, plan: str, *, safes: bool) -> list[str]:
     """After a band's rows were fired: whether each landed, and what else the desk holds."""
     rest, out = done.strays, [line for row in done.rows for line in step_lines(row)]
-    if done.moved:
+    if done.brought:
+        out += _waiting.after_rows(done.brought, done.pull)
+    if moved := untold(done.moved, done.brought.written.besides if done.brought else []):
         out += ["moved meanwhile, by a hand on the desk or by the desk itself:",
-                *moves_by_strip(strip_moves(done.pull, done.moved), "before")]
+                *moves_by_strip(strip_moves(done.pull, moved), "before")]
     out += left(done.pull, night, rest.left)
     if rest.moved:
         out += [f"moved on the desk, in none of {key}'s rows:",
                 *moves_by_strip(strip_moves(done.pull, rest.moved), "base")]
     if rest.own:
         out.append(f"the engineer's own: {counted(len(rest.own), 'line')}, in no row by design")
+    out += [done.stopped] if done.stopped else _waiting.left(done.waiting, key, plan)
+    if done.brought and (moved := done.brought.moved):
+        bands = and_list(list(dict.fromkeys(row.band for row in done.brought.saved)))
+        return [*out, *_moved_meanwhile(moved, done.pull),
+                f"Put them right at the desk and run show-save for {bands}."]
     if done.off:
         first = "clear the desk's safes and " if safes and 1 in done.off else ""
         return [*out, f"{_rows(done.off)} did not land: {first}run show-go again"]

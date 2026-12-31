@@ -4,48 +4,24 @@ told to a callback as it is done; nothing is printed here."""
 from __future__ import annotations
 
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, field, replace
+from functools import partial
 from pathlib import Path
 
-from ..model import Scene
+from ..model import Line, Scene
 from ..services import changeover as C
-from ..services.desk_show import DeskShow, row_fields, snippet_fields
+from ..services.desk_show import DeskShow
 from ..services.diff import Change
 from ..services.osc import OscError
 from ..services.recall import apply_snippet, as_written, differs, same
-from ..services.show import show_safes
 from ..services.strays import Strays, strays
 from ..services.transforms import retitle_scene
+from . import _waiting
+from ._looks import Held as Held, Nearer, Other as Other, look as look, nearer
 from ._night_schema import BASE
-from .show_desk import Fired, Kept, Slot, in_use, landed
-from .show_night import Night, build, on_the_desk, pull_path
-
-
-@dataclass(frozen=True)
-class Other:
-    """A slot or row of the desk's that is not the plan's."""
-
-    slot: Slot                 # as the plan has it
-    name: str | None           # the desk's, None where it holds nothing
-    recalls: list[Slot] | None = None   # by a row of the plan's name, another than the plan's
-
-
-@dataclass(frozen=True)
-class Held:
-    """What the desk's show memory says before a band is saved or fired."""
-
-    other: Other | None   # the first of its slots and rows that is not the plan's
-    safes: list[str]
-
-
-@dataclass(frozen=True)
-class Nearer:
-    """The desk looks like another band, or like row 1 alone, more than like the one asked for."""
-
-    key: str
-    lines: int   # that the rows of the band asked for write
-    off: int     # of them, those not as ``key`` has them
-    own: int     # and those not as the band asked for has them
+from .live import Link, Moved, Written
+from .show_desk import Fired, Kept, landed
+from .show_night import Night, build, on_the_desk, pull_path, source
 
 
 @dataclass(frozen=True)
@@ -55,6 +31,16 @@ class Resaved:
     row: int
     name: str
     changed: int
+
+
+@dataclass(frozen=True)
+class Dropped:
+    """What the file about to be kept lacks of what ``show-edit`` put in ``key``'s newest one."""
+
+    key: str
+    lines: list[Change]   # the desk's, then that file's
+    scene: Scene          # of that file
+    desk: Scene           # as it is saved
 
 
 @dataclass(frozen=True)
@@ -78,6 +64,17 @@ class Ahead:
 
 
 @dataclass(frozen=True)
+class Brought:
+    """Lines that were waiting, written to the desk; without ``written.ok`` no slot was saved."""
+
+    lines: list[Change]          # the desk's, then the newest file's
+    written: Written
+    saved: list[C.Row] = field(default_factory=list)
+    unsaved: list[C.Row] = field(default_factory=list)   # the desk holds part of these otherwise
+    moved: list[Change] = field(default_factory=list)    # of what was saved, meanwhile
+
+
+@dataclass(frozen=True)
 class Gone:
     """A band's rows fired, and the desk read again."""
 
@@ -85,34 +82,17 @@ class Gone:
     pull: Scene
     moved: list[Change]   # written by none of the rows fired, and not as they were
     strays: Strays        # what else the desk holds that is not the band's
+    brought: Brought | None = None
+    waiting: int = 0      # lines a ``show-save --bring`` would write, when none was brought
+    stopped: str = ""     # why lines that were to be brought were not
 
     @property
     def off(self) -> list[int]:
         return [row.row for row in self.rows if row.off]
 
-
-def look(night: Night, desk: DeskShow) -> Held:
-    """Read the desk's show as far as ``night``'s goes. Of a row, its name and the slot it
-    recalls are held to the plan's: its number, skip and MIDI are the engineer's to set."""
-    headers = {slot: row.slice.header for slot, row in enumerate(night.rows)}
-    want = [Slot("scene", 0, night.plan.base_name),
-            *(Slot("snippet", n, header.name) for n, header in headers.items()),
-            *(Slot("cue", n, cue.name) for n, cue in enumerate(night.cues))]
-    got = desk.read(["show", *(slot.at for slot in want)])
-    safes = show_safes(got["show"])
-    for slot in want:
-        args = got[slot.at]
-        name = args[1 if slot.kind == "cue" else 0].strip('"')
-        if not in_use(slot.kind, args):
-            return Held(Other(slot, None), safes)
-        if name != slot.name or (slot.kind == "snippet"
-                                 and args[1:5] != snippet_fields(headers[slot.place])[1:5]):
-            return Held(Other(slot, name), safes)
-        if slot.kind == "cue" and args[3:5] != row_fields(night.cues[slot.place])[3:5]:
-            recalls = [Slot(kind, int(n), "") for kind, n in zip(("scene", "snippet"), args[3:5], strict=True)
-                       if n != "-1"]
-            return Held(Other(slot, name, recalls), safes)
-    return Held(None, safes)
+    @property
+    def ok(self) -> bool:
+        return not (self.off or self.moved or self.brought and self.brought.moved)
 
 
 class Save:
@@ -125,25 +105,33 @@ class Save:
         self.pull: Scene | None = None
         self.begun = False   # a slot may have been written to
         self.kept: Path | None = None
+        self.wrote: list[str] = []   # lines brought to the desk
 
     def read(self) -> None:
         self.pull = self.desk.pull(self.night.base.scene)
 
     def nearer(self) -> Nearer | None:
-        """The band the desk looks like more than ``key``, if there is one."""
-        if self.key == BASE:
-            return None
-        paths = list(C.writes(self.night.bands[self.key].rows))
-        held = as_written(self.pull)
+        """What the desk looks like more than ``key`` with its rows fired, if there is one."""
+        return nearer(self.night, self.key, self.pull)
 
-        def off(want: Scene) -> int:
-            has = as_written(want)
-            return sum(not same(path, has[path], held[path]) for path in paths)
-        own = off(self.night.bands[self.key].reference)
-        others = {BASE: off(self.night.base.scene)} | {
-            key: off(band.reference) for key, band in self.night.bands.items()}
-        key = min(others, key=others.__getitem__)
-        return Nearer(key, len(paths), others[key], own) if others[key] < own else None
+    def waiting(self) -> list[Change]:
+        """The lines of ``key``'s newest file the desk does not have, each as the desk has it first."""
+        return _waiting.before_save(self.night, self.key, self.pull)
+
+    def dropped(self, brought: list[Change]) -> Dropped:
+        """What a save drops of ``key``'s newest file even once ``brought`` is on the desk."""
+        return self._dropped(_waiting.with_lines(self.pull, brought))
+
+    def _dropped(self, desk: Scene) -> Dropped:
+        return Dropped(self.key, _waiting.dropped(self.night, self.key, desk), source(self.night, self.key).scene, desk)
+
+    def bring(self, lines: list[Change], first_write: Callable[[list[Change]], object]) -> Written:
+        """Write ``lines`` to the desk and read it again, for ``run`` to save."""
+        done = _waiting.put(self.pull, lines, _link(self.desk), first_write)
+        self.wrote = done.paths
+        _waiting.heard(done)
+        self.pull = done.now
+        return done
 
     def run(self) -> Taken | list[Change]:
         """Save the slots and pull the desk again. When a line of theirs moved meanwhile, what
@@ -164,6 +152,8 @@ class Save:
         if moved := [c for c in differs(before, pull) if self.key == BASE or c.path in saved]:
             return moved
         retitle_scene(pull, night.plan.base_name if self.key == BASE else self.key)
+        if (lost := self._dropped(pull)).lines:
+            self.tell(lost)
         folder = night.plan.pulls
         folder.mkdir(parents=True, exist_ok=True)
         path = pull_path(folder, self.key)
@@ -183,15 +173,17 @@ class Save:
 
 
 class Go:
-    """The rows of ``key`` fired on the desk, row 1 before them with ``reset``: ``read``, then
-    ``fire``, then ``check``. OscError passes through when the desk stops answering, and
-    KeyboardInterrupt; ``fired`` says how far it came."""
+    """The rows of ``key`` fired on the desk, row 1 before them with ``reset``: ``read``, ``fire``,
+    ``check``, then ``bring``. OscError and KeyboardInterrupt pass through; ``fired``, ``wrote`` and
+    ``saved`` say how far it came."""
 
     def __init__(self, night: Night, key: str, desk: DeskShow, *, reset: bool):
         self.night, self.key, self.desk = night, key, desk
         first = [(1, night.plan.base_name, night.base.scene)] if reset else []
         self.rows = first + [(row.number, row.name, row.slice.scene) for row in night.bands[key].rows]
         self.fired: list[int] = []
+        self.wrote: list[str] = []   # lines brought to the desk
+        self.saved: list[int] = []   # rows saved again with them
         self.want: Scene | None = None   # the desk, once they have landed
 
     def read(self) -> list[Ahead]:
@@ -212,18 +204,15 @@ class Go:
 
     def fire(self) -> None:
         for number, *_ in self.rows:
-            self.fired.append(number)
-            try:
-                self.desk.fire(number)
-            except OscError:   # it never left
-                self.fired.pop()
-                raise
+            self.desk.fire(number, partial(self.fired.append, number))
 
     def check(self) -> Gone:
         """Read the desk back: the lines each row should have left and did not, those that moved
         and are none of theirs, and what is on the desk besides the band."""
+        return self._told(*landed(self.desk, self.want))
+
+    def _told(self, pull: Scene, changes: list[Change]) -> Gone:
         band, night = self.night.bands[self.key], self.night
-        pull, changes = landed(self.desk, self.want)
         last = {path: row.number for path, row in C.writes(band.rows).items()}
         off, moved = {number: [] for number, *_ in self.rows}, []
         for change in changes:
@@ -232,6 +221,61 @@ class Go:
                     pull, moved,
                     strays(band.reference, pull, band.rows, _by_band(night), night.plan.protect,
                            told={c.path for c in changes}))
+
+    def may_bring(self) -> bool:
+        """Whether a slot can be older than the file its row is cut from."""
+        return _waiting.possible(self.night, self.key)
+
+    def bring(self, done: Gone) -> Gone:
+        """When all that the band's rows left short is waiting, write it, save again each row that
+        carries a line of it and read the desk once more. A row the desk holds only in part is not saved."""
+        rows = self.night.bands[self.key].rows
+        by = {row.number: row for row in rows}
+        off = {by[row.row]: row.off for row in done.rows if row.off and row.row in by}
+        waits = replace(done, waiting=len(_waiting.before_save(self.night, self.key, done.pull)) if off else 0)
+        if not _waiting.after_rows(self.night, off):
+            return waits
+        lines = [Change(c.path, c.after, c.before) for changes in off.values() for c in changes]
+        try:
+            written = _waiting.put(done.pull, lines, _link(self.desk))
+        except Moved as e:
+            return replace(done, stopped=str(e))
+        except OscError as e:
+            return replace(done, stopped=f"{e}; nothing was written")
+        self.wrote = written.paths
+        _waiting.heard(written)
+        if not written.ok:
+            return replace(done, brought=Brought(lines, written))
+        now, saved, unsaved = written.now, [], []
+        for row in rows:
+            if not _carries(row, lines):
+                continue
+            if not self._holds(row, now):
+                unsaved.append(row)
+                continue
+            self.desk.save_snippet(self.night.rows.index(row), row.slice.header)
+            self.saved.append(row.number)
+            saved.append(row)
+        pull, paths = self.desk.pull(now), C.writes(saved)
+        moved = [c for c in differs(now, pull) if c.path in paths]
+        return replace(self._told(pull, differs(self.want, pull)),
+                       brought=Brought(lines, written, saved, unsaved, moved))
+
+    def _holds(self, row: C.Row, desk: Scene) -> bool:
+        """Whether a save of ``row``'s slot from ``desk`` would take what its file has."""
+        cut = C.cut(self.night.base.scene, desk, number=row.number, band=row.band, header=row.slice.header)
+        has, want = as_written(cut.slice.scene), as_written(row.slice.scene)
+        return has.keys() == want.keys() and all(same(path, args, want[path]) for path, args in has.items())
+
+
+def _link(desk: DeskShow) -> Link:
+    return Link(desk.ip, desk.port, desk.timeout)
+
+
+def _carries(row: C.Row, lines: list[Change]) -> bool:
+    """Whether ``row`` writes one of ``lines`` with the value it now has."""
+    has = as_written(row.slice.scene)
+    return any(c.path in has and same(c.path, has[c.path], Line.parse(c.after).args) for c in lines)
 
 
 def _moved(lines: Scene, held: Scene) -> list[str]:

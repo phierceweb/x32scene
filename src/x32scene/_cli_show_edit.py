@@ -3,16 +3,16 @@
 from __future__ import annotations
 
 import contextlib
-import shlex
 from collections.abc import Iterator
 from pathlib import Path
 
 from pw_foundation.exceptions import FlowException, InvalidInputError
 
+from . import _cli_show_up as _up
 from . import _views_show_edit as _view
+from ._cli_edit_words import screened_edit
 from ._cli_files import clean, write_all
 from ._cli_inplace import apply_edit
-from ._cli_snippet import parse_edit
 from ._cli_strips import STRIP_COMMANDS
 from ._views import by_strip_lines
 from ._views_band import band_setup_lines
@@ -22,7 +22,7 @@ from .orchestrators import band_swap as _band_swap
 from .orchestrators import show_change as _change
 from .orchestrators._plan_files import load_plan
 from .orchestrators.show_change import Step
-from .orchestrators.show_night import Night, Source, build_night, pull_path
+from .orchestrators.show_night import Night, Source, build_night, pull_path, source
 from .services import transplant as _transplant
 from .services.diff import diff
 
@@ -44,7 +44,7 @@ def _said_of(where: str, *more: type[Exception]) -> Iterator[None]:
 def _copying(args, night: Night) -> Step:
     """``--from`` with its ``--bus`` and ``--path``, as ``transplant`` carries them."""
     (key,) = args.source
-    src = _change.source(night, key).scene
+    src = source(night, key).scene
     if not (args.bus or args.path):
         raise InvalidInputError("nothing to copy: --from takes --bus or --path")
     for bus in args.bus:
@@ -76,19 +76,9 @@ def _editing(args, night: Night) -> Step:
 
 
 def _parsed(text: str):
-    """``parse_edit``, with what it refuses in the words of a snippet refused here first."""
-    try:
-        words = shlex.split(text)
-    except ValueError as e:
-        raise InvalidInputError(f"bad --edit {text!r}: {e}") from e
-    if words and (why := _NOT_EDITS.get(words[0])):
-        raise InvalidInputError(f"--edit cannot run {words[0]}: {why}; run it on a scene file "
-                                f"with -o OUT.scn: {text!r}")
-    if any(word == "-o" or word.startswith("--out") for word in words):
-        raise InvalidInputError(f"--edit takes no -o; the scene goes into the plan's pulls: {text!r}")
-    if "-oo" in words:   # which argparse reads as -o
-        text = shlex.join("oo" if word == "-oo" else word for word in words)
-    return parse_edit(text, "scene.scn")   # set-headamp asks for a scene by name
+    return screened_edit(text, said="--edit", refused=_NOT_EDITS,
+                         instead="run it on a scene file with -o OUT.scn",
+                         no_out="the scene goes into the plan's pulls")
 
 
 def _band_planning(args, night: Night) -> Step:
@@ -154,21 +144,31 @@ def _write(folder: Path, files: dict[Path, Scene]) -> None:
 
 
 def run_show_edit(args) -> int:
-    """Exit 1, with nothing written, when a scene refuses the change or the change adds something
-    that stops ``show-setup``."""
+    """Exit 1, no file written, when a scene refuses the change, it adds what stops ``show-setup`` or,
+    with ``--up``, the desk does not come to hold it; 2 when the desk does not answer, 130 on Ctrl-C."""
     way = _way(args)
     night = build_night(load_plan(args.plan))
     if night.plan.pulls is None:
         raise InvalidInputError(f'{args.plan}: the plan needs "pulls", the folder the changed '
                                 "scenes are written to")
     targets = _targets(args, night)
-    edited = _change.change(night, targets, _WAYS[way](args, night))
+    _up.check(args, night, targets)
+    step = _WAYS[way](args, night)
+    edited = _change.change(night, targets, step)
     if edited.added.blocking:
         print("\n".join(_view.refused(edited)))
         return 1
-    files = {t.key: pull_path(night.plan.pulls, t.key) for t in edited.targets if t.changed}
-    said = _view.report(edited, files, args.plan, dry_run=args.dry_run)
+    files = {t.key: pull_path(night.plan.pulls, t.key, edit=True) for t in edited.targets if t.changed}
+    said = _view.report(edited, files, args.plan, dry_run=args.dry_run, up=args.up)
+    if args.up and (ended := _up.put_up(args, night, step)) is not None:
+        return ended
     if files and not args.dry_run:
-        _write(night.plan.pulls, {files[t.key]: t.scene for t in edited.targets if t.changed})
+        try:
+            _write(night.plan.pulls, {files[t.key]: t.scene for t in edited.targets if t.changed})
+        except InvalidInputError as e:
+            if args.up:
+                raise InvalidInputError(f"{e} but the desk, which holds the change: run the same command "
+                                        "again for the files") from e
+            raise
     print("\n".join(said))
     return 0

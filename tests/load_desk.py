@@ -30,13 +30,16 @@ def edited(base: str = BASE, /, **lines: str) -> str:
     return "\n".join(out + list(lines.values())) + "\n"
 
 
+ASKS = 3   # how often one read asks for a path: once in the window, then twice alone
+
+
 class Desk(threading.Thread):
     """Holds scene lines, answers ``/node`` from them and stores a ``/`` root write.
 
     ``drop_writes``: paths whose first root write is ignored. ``snap``: path -> the line the
     desk stores instead (its grid). ``mute_after_write``: how many ``/node`` replies to lose
-    for a path once it has been written. ``mute_first_read``: paths whose first read (two
-    asks) gets no reply. ``lacks``: paths the desk has no node for. ``effects``: path
+    for a path once it has been written. ``mute_first_read``: paths whose first read
+    (``ASKS`` of them) gets no reply. ``lacks``: paths the desk has no node for. ``effects``: path
     written -> {other path: the line the desk then holds}, a write that changes another.
     """
 
@@ -50,7 +53,7 @@ class Desk(threading.Thread):
         self.drop = dict.fromkeys(drop_writes, 1)
         self.snap = snap or {}
         self.mute_after_write = mute_after_write
-        self.muted: dict[str, int] = dict.fromkeys(mute_first_read, 2)   # both asks of a read
+        self.muted: dict[str, int] = dict.fromkeys(mute_first_read, ASKS)
         self.sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
         self.sock.bind(("127.0.0.1", 0))
         self.sock.settimeout(0.05)

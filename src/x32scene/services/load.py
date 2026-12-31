@@ -17,7 +17,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 
 from ..model import Line, Scene
-from ..tables_steps import nearest_step
+from ..tables_steps import nearest_steps
 from . import osc, osc_pull
 from .diff import Change
 from .headers import decode_header
@@ -114,7 +114,7 @@ def holds(desk: Line | None, want: Line) -> bool:
     """The desk's line carries each of the file's values, as the file spells it or as the
     desk's step nearest it; the padding is the desk's own."""
     return desk is not None and len(desk.args) == len(want.args) and all(
-        have == arg or have == nearest_step(want.path, want.args, i)
+        have == arg or have in nearest_steps(want.path, want.args, i)
         for i, (have, arg) in enumerate(zip(desk.args, want.args, strict=True)))
 
 
@@ -156,14 +156,17 @@ def plan_load(target: Scene, ip: str, *, port: int = osc.X32_PORT, timeout: floa
 
 def load_scene(target: Scene, ip: str, *, port: int = osc.X32_PORT, timeout: float = 0.5,
                passes: int = 3, sleep: Callable[[float], None] | None = None,
-               keep: Keep | None = None) -> LoadResult:
+               keep: Keep | None = None,
+               first_write: Callable[[list[Change]], object] | None = None) -> LoadResult:
     """Write ``target`` onto the desk at ``ip`` until a read-back of every line holds it,
     ``passes`` times at most. Every path is read back after each pass, since a write can
     change another (a linked pair's mirror, an FX type resetting its parameters). A path the
     desk did not answer at the start is written and read back once: one it never answers is
     unanswered, not written or asked again. ``keep`` names paths left as the desk holds them:
     never written, read back with the rest, one that changed during the load ``moved`` and
-    one the first read or the last missed ``unanswered``. Raises Unloadable, before the desk
+    one the first read or the last missed ``unanswered``. ``first_write`` gets, before a
+    pass, the lines it writes for the first time, each as first read (None: never answered). Raises
+    Unloadable, before the desk
     is contacted, for a target ``refuse_unloadable`` refuses or what ``Keep.check`` refuses, and
     before any write for what ``Keep.resolve`` refuses; OscError when the desk does not
     answer the first read, or with ``keep`` a line of ``Keep.REQUIRED``; a desk that stops
@@ -177,12 +180,17 @@ def load_scene(target: Scene, ip: str, *, port: int = osc.X32_PORT, timeout: flo
     kept = {p for _, ps in plan.kept for p in ps}
     todo = [c.path for c in plan.writes]
     got: dict[str, Line] = {}
+    begun: set[str] = set()
     gap = GAP
     try:
         with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sock:
             for _ in range(passes):
                 if not todo:
                     break
+                if first_write and (new := [p for p in todo if p not in begun]):
+                    begun.update(new)
+                    first_write([Change(p, was.raw if (was := live.get(p) or got.get(p)) else None,
+                                        want[p].raw) for p in new])
                 sent: list[str] = []
                 result.passes.append(sent)   # grows per write, so a failure keeps what went out
                 for path in todo:
@@ -203,6 +211,8 @@ def load_scene(target: Scene, ip: str, *, port: int = osc.X32_PORT, timeout: flo
         result.error = str(e)
         return result
     except KeyboardInterrupt:
+        if not result.passes:   # nothing has gone out
+            raise
         result.interrupted = True
         return result
     result.stuck = [Change(p, want[p].raw, got[p].raw) for p in todo if p in got]

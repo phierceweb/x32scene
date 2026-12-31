@@ -9,14 +9,14 @@ from collections import Counter
 from tests.load_inputs import LoadCase, load_case
 from x32scene.model import Line, Scene
 from x32scene.services.load import Unloadable, load_scene, plan_load
-from x32scene.tables_steps import nearest_step
+from x32scene.tables_steps import nearest_steps
 
 CASES = 10
 
 
 def _on_steps(want: Line, have: Line) -> bool:
     return len(want.args) == len(have.args) and all(
-        a == b or b == nearest_step(want.path, want.args, i)
+        a == b or b in nearest_steps(want.path, want.args, i)
         for i, (a, b) in enumerate(zip(want.args, have.args, strict=True)))
 
 

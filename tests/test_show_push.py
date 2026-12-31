@@ -8,6 +8,7 @@ from unittest import mock
 
 from tests.desk_case import DeskCase
 from tests.night_bands import BLUE_LEAVES, PLAN, RED_LEAVES, alt, base, blue
+from tests.night_inputs import desk as kept
 from tests.show_desk import ROOT
 from x32scene import Scene
 from x32scene._views_show_desk import cmd_step
@@ -22,7 +23,7 @@ ROW = ("numb", "name", "skip", "scene", "bit", "miditype", "midichan", "midipara
 PUSHED = """\
 the whole mix moves until it is put back, mutes and +48V too: keep the PA and the monitors off
 found     the mix as it was is in {dir}/pulls/_found <now>.scn
-base      loaded (459 lines), saved as scene 0 "House"
+base      loaded (451 lines), saved as scene 0 "House"
 blue      loaded (6 lines), saved as snippets 0 "Blue sends", 1 "Blue strip"
 red       loaded (8 lines), saved as snippet 2 "Red strips"
 show      named "Night", rows 1 to 4 written
@@ -30,7 +31,7 @@ row 1     House landed
 row 3     Blue strip landed
 row 2     Blue sends landed
 row 4     Red strips landed
-found     the mix is back as it was (462 lines)
+found     the mix is back as it was (454 lines)
 the show is on the desk and every row landed
 """
 
@@ -74,10 +75,9 @@ class PushedTest(DeskCase):
             files = night.files()
             for line in files["Night.shw"].splitlines()[2:]:
                 self.assertEqual(self.on.line(line.split()[0]).split(), (ROOT + line).split())
-            for n in range(3):
-                self.assertEqual(self.on.held[f"snippet/{n:03d}"].dump().split("\n", 1)[1],
-                                 files[f"Night.{n:03d}.snp"].split("\n", 1)[1])
-            self.assertEqual(self.on.held["scene/000"].dump(), files["Night.000.scn"].split("\n", 1)[1])
+            for slot, name in [("scene/000", "000.scn"), *((f"snippet/{n:03d}", f"{n:03d}.snp") for n in range(3))]:
+                self.assertEqual(*([(ln.path, kept(Scene([ln]))) for ln in scene.lines if ln.path != "#4.0#"]
+                                   for scene in (self.on.held[slot], Scene.parse(files[f"Night.{name}"]))))
         with self.subTest("the mix is as it was"):
             self.assertEqual(self.on.scene().dump(), self.sized(alt()).dump().split("\n", 1)[1])
 
@@ -238,8 +238,8 @@ class WaitsTest(DeskCase):
         desk, waits = self.desk(), []
 
         def waiting(seconds):
-            if any(addr == "/-action/gocue" for addr, _ in desk.received[-1:]):
-                waits.append(seconds)
+            waits.extend([seconds] * any(addr == "/-action/gocue" for addr, _ in desk.received))
+            desk.received.clear()
         self.assertEqual(self.run_on(desk, "show-push", self.plan(**CLEAN), "--settle", "7.5", waiting=waiting)[0], 0)
         self.assertEqual(waits, [7.5] * 4)
 

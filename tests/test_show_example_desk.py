@@ -58,7 +58,7 @@ class ExampleOnTheDeskTest(DeskCase):
         self.by_hand(desk, lambda sc: set_fader(sc, 1, -5.0), lambda sc: set_eq_band(sc, 2, 2, gain=2.0),
                      lambda sc: set_fader(sc, 9, -7.0),
                      *(lambda sc, ch=ch, bus=bus, db=db: set_iem_send(sc, ch, bus, level_db=db)
-                       for ch, db in ((19, -12.0), (21, -9.5)) for bus in (3, 4)),
+                       for ch, db in ((19, -12.5), (21, -9.5)) for bus in (3, 4)),
                      *(lambda sc, ch=ch, bus=bus: set_iem_send(sc, ch, bus, level_db=-6.0)
                        for ch in (21, 22) for bus in (9, 10)),
                      *(lambda sc, ch=ch: set_eq_band(sc, ch, 1, gain=-2.0) for ch in (17, 23, 24)))

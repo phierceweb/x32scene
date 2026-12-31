@@ -127,15 +127,16 @@ name. The report prints the patterns to paste.
 
 ## Which scene a band is built from
 
-For each band, and for `base`, the newest file in `pulls` named
+For each band, and for `base`, the newest file in `pulls` with one of these names
 
     <key> YYYY-MM-DD HHMMSS.scn
+    <key> YYYY-MM-DD HHMMSS edit.scn
 
 is used when there is one, and the plan's `scene` when there is not.
-[`show-save`](#show-save-a-band-after-its-soundcheck) writes one from the desk, and
-[`show-edit`](#one-change-in-every-band) one from the scene before it, with a change made. Nothing
-in the name tells the two apart. The stamp in it decides, not the file's date, and any other name
-in the folder is ignored. The report's
+[`show-save`](#show-save-a-band-after-its-soundcheck) writes the first kind from the desk.
+[`show-edit`](#one-change-in-every-band) writes the second from the scene before it, with a change
+made. A save looks in those for changes the desk does not have, so leave their names as they are.
+The stamp decides, not the file's date, and any other name in the folder is ignored. The report's
 `sources` lines name the file each one came from.
 
 So an edit to the plan's own `scene` file does nothing once `pulls` holds a file of that key.
@@ -220,7 +221,8 @@ not written: headliner leaves lines in 1 band that nobody has accepted
 
 A kick gain, a mix, a new input: a change meant for the whole night has to be made in the scene
 behind every band and in the base, or the next changeover takes it off again. `show-edit` makes it
-in all of them. It works on files alone, and nothing it does reaches the desk.
+in all of them. It works on files alone, and nothing it does reaches the desk, unless
+[`--up`](#with-a-band-up) names the band that is on it.
 
 The change is said one way a run:
 
@@ -233,8 +235,8 @@ The change is said one way a run:
 Each is made on the scene [the band is built from](#which-scene-a-band-is-built-from), and on the
 base, less the one named by `--from`. `--to KEY`, repeatable, names the scenes to change instead. A
 row cut from one of them takes the change to every band that recalls it.
-Every scene that changes is written as a new file, `pulls/<key> YYYY-MM-DD HHMMSS.scn`, which is
-that key's scene from then on. It is the old one with only the change's lines different. All of
+Every scene that changes is written as a new file, `pulls/<key> YYYY-MM-DD HHMMSS edit.scn`, which
+is that key's scene from then on. It is the old one with only the change's lines different. All of
 the files are written or none is, and a scene one of them refuses stops the run. `--dry-run`
 makes the change and prints the report, and writes nothing.
 
@@ -246,7 +248,7 @@ This makes two faders the same for the opener and for the base:
 base     made on  base.scn, the plan's own; from now on base is built from the file below
                   edited 3
                   edited 26
-         wrote    pulls/base 2026-05-01 120000.scn   2 lines
+         wrote    pulls/base 2026-05-01 120000 edit.scn   2 lines
   row 1 "Club base" brings 2, with the whole desk
     ch 03 Snare Top   fader  -6.0 (was  -4.4)
     ch 26 Vox 4       fader -12.0 (was  -6.7)
@@ -254,7 +256,7 @@ base     made on  base.scn, the plan's own; from now on base is built from the f
 opener   made on  opener.scn, the plan's own; from now on opener is built from the file below
                   edited 3
                   edited 26
-         wrote    pulls/opener 2026-05-01 120000.scn   2 lines
+         wrote    pulls/opener 2026-05-01 120000 edit.scn   2 lines
   row 2 "Opener stage" brings 1
     ch 03 Snare Top   fader -6.0 (was -4.5)
   row 1 "Club base" brings 1, with the whole desk
@@ -263,7 +265,7 @@ opener   made on  opener.scn, the plan's own; from now on opener is built from t
 nothing is on the desk yet
   x32scene show-push plan.json               PA and monitors off: the whole night into the desk's memory
   x32scene show-go plan.json BAND --reset    then, for each band: row 1 and its rows
-a show-save before that keeps the desk's old values as that band's scene
+with no push, show-go brings a band what its own rows carry of it, and saves those rows
 the files show-setup wrote before this are out of date
 to take it back: move the files written above out of pulls
 ```
@@ -297,35 +299,47 @@ night into the desk's memory again and puts the mix it found back, so the change
 yet. `show-go plan.json opener --reset` fires row 1 and the band's rows, and with them every line
 under `brings K`.
 
-**Do not run `show-save` in between.** It makes what is on the desk that band's newest scene, and a
-desk that lacks the change gives a scene that lacks it. For a line the band's own rows carry, all it
-prints is a count.
+**Or bring it band by band.** Without a push, `show-go plan.json opener` fires the band's rows, finds
+the changed lines still as the files before had them, writes those to the desk, reads them back and
+saves the rows that carry them again. It does this only when every line the rows left short is such a
+line. `show-save` before that stops and names the lines its slots carry, since it would take the
+change out of the band's newest scene again:
+[`--bring`](#show-save-a-band-after-its-soundcheck) puts them on the desk first. Row 1 is not
+brought: a line only it brings waits for a push. With the band already up, save before `show-go`:
+its rows are fired over what was turned since the last save.
 
 To take a change back before any other command, move the files `show-edit` wrote out of
 `pulls`.
 
 ### With a band up
 
-A push moves the whole mix, so it has to wait while a band plays or checks. The change can still be
-put on the desk for the band that is up. `OLD` and `NEW` are the two files the report names for it,
-`made on` and `wrote`:
+A push moves the whole mix, so it has to wait while a band plays or checks. `--up` makes the change
+for the band that is on the desk now, on its mix as well as in the files:
 
-    x32scene snippet "OLD" "NEW" -o opener-change.snp
-    x32scene load opener-change.snp
-    x32scene show-save plan.json opener
+    x32scene show-edit plan.json --edit "set-fader 3 -6" --up opener
 
-The first makes a snippet of the change alone, the second writes those lines onto the desk at once,
-heard as they land, and the third saves the band's slots with them and the desk as the band's newest
-scene.
+The edit is made on the desk's own state, so a fader turned since the last save is edited where it
+stands. Only the lines it changes are written, heard as they land, and the desk is read again; then
+the files are written, as without `--up`. When the desk does not take the change, no file is written:
+run the same command again.
 
-It reaches the slots of the cues cut from that band, and no others:
+- Nothing is written when the desk's show is not the plan's, or when its mix looks more like another
+  band, or like row 1 alone, than the one named. `--anyway` makes the change on such a mix as it is.
+- A head amp, a patch line, and a line that lets a muted strip be heard stop it until `--careful` is
+  given. A main fader stops it for as long as the desk's *Safe Main Levels* is on. Both are as for
+  [`live`](desk.md#what-stops-it-before-a-write).
+- When a line it is to write is moved at the desk, or no longer answered for, before the first
+  write, nothing is written, on the desk or in the files: run it again.
+- No slot is saved, so what else was turned on the desk stays out of them. A band's slots get what
+  its rows carry of the change at its next `show-go`, those of the band that is up also at its next
+  `show-save`.
+- What no row of the band carries is on the desk until row 1 is fired. Row 1 has the change from the
+  next push on.
+- `--edit` and `--from` go with it, `--band-plan` does not.
 
-- The base in the desk's memory stays as it was until a `show-push`. A line the report puts under row
-  1 is on the desk now, and goes when row 1 is fired.
-- The other bands' slots are still the old ones, so `show-go` may say the changed lines did not
-  land. Do the same for each when it is up.
-- A snippet cannot carry every line, a link between two strips for one. What it leaves out is not on
-  the desk, so the scene `show-save` then keeps does not have it either.
+`--dry-run` reads the desk and prints both reports. `undo` does not take this back: the report's
+last lines say what does. That fires the band's rows, so what was turned since its last save goes
+too.
 
 ## On the desk
 
@@ -342,6 +356,7 @@ when it is on.
 
 Each takes the desk's address from `--ip` or `X32SCENE_IP`. The first two need `"pulls"` in the
 plan: a push keeps the mix it finds there, and a save the band's new scene.
+[The running desk](desk.md) has the commands that work without a plan.
 
 ### `show-push`: the night into the desk's memory
 
@@ -359,17 +374,17 @@ mutes and +48V with it.
    of the cues cut from it. The slots are the ones `show-setup` writes: the first cue is
    snippet 0 and row 2.
 4. Names the show and writes the cue list, each row whole: a number, a skip or a MIDI message set
-   on one of them at the desk is written over.
+   on one of them at the desk is written over. The scene, the slots, the rows and the name are each
+   read back.
 5. Fires row 1, then each band's rows in order, and reads the whole desk after each. A row has
    landed when the desk holds what the row should leave, on every line and not only its own. A
-   line that is off is read once more, since the gains of a stagebox can read late, and then
-   printed with the desk's value and the show's.
+   line that is off is read once more, and then printed with the desk's value and the show's.
 6. Puts the mix back.
 
 ```
 the whole mix moves until it is put back, mutes and +48V too: keep the PA and the monitors off
 found     the mix as it was is in pulls/_found 2026-05-01 140000.scn
-base      loaded (459 lines), saved as scene 0 "Club base"
+base      loaded (451 lines), saved as scene 0 "Club base"
 opener    loaded (3 lines), saved as snippets 0 "Opener stage", 1 "Opener mixes"
 headliner loaded (10 lines), saved as snippets 2 "Headliner stage", 3 "Headliner mixes"
 show      named "Club night", rows 1 to 5 written
@@ -378,7 +393,7 @@ row 2     Opener stage landed
 row 3     Opener mixes landed
 row 4     Headliner stage landed
 row 5     Headliner mixes landed
-found     the mix is back as it was (462 lines)
+found     the mix is back as it was (454 lines)
 the show is on the desk and every row landed
 ```
 
@@ -405,13 +420,22 @@ the base's, and row 1 lands again: do it
 `--dry-run` reads the desk's show and prints the steps. `--settle SECONDS` is how long the desk
 is given after a row is fired, 2 unless set.
 
+| Exit | When |
+|---|---|
+| 1, nothing written | the plan would not be built, the desk holds something else where the show goes, or a scene safe is set |
+| 1, the mix put back | a scene or a write is not held or a row does not land, the lines told in words |
+| 2 | the desk stops answering, naming the `load` that puts the mix back when anything was written |
+| 130 | Ctrl-C, the same |
+
 ### `show-save`: a band after its soundcheck
 
     x32scene show-save plan.json opener
 
-Saves what the desk holds into the slots of the cues cut from that band, and the whole desk as
+Saves what the desk holds into the slots of the cues cut from that band, with the filters the plan
+gives them, and the whole desk as
 `pulls/opener YYYY-MM-DD HHMMSS.scn`, which is that band's scene
-[from then on](#which-scene-a-band-is-built-from). The mix is not touched and no row is fired.
+[from then on](#which-scene-a-band-is-built-from). No row is fired, and without `--bring` the mix
+is not touched.
 
 ```
 row 2     Opener stage saved, 3 lines changed
@@ -451,16 +475,59 @@ snippets' filters and what each row recalls. An older build of the same plan is 
 that.
 
 Nor is anything saved when the desk looks more like another band, or like row 1 alone, than like
-the one named: over the lines that band's rows write, fewer are off the other's. The rows are
-counted together, so a band with one of them never fired can pass. `--anyway` saves it all the
-same, for a mix built from nothing.
+the one named: over the lines that band's rows write, fewer are off the other's. The same goes for
+a desk that looks more like the band with one of its rows never fired. The report names that row to
+fire at the desk, and any of the band's rows to fire again after it, because it writes some of their
+lines otherwise. A change from `show-edit` that the desk does not have counts for none of this. A
+row of a few lines that was fired and then turned back by hand reads as never fired.
+`--anyway` saves the desk as it is, for that or for a mix built from nothing.
+
+Nor when the band's newest scene has a change that its rows carry and the desk does not have:
+`show-edit` wrote it, nothing has brought it, and the desk still has the value from before. Each
+line is named with both values. `--bring` writes the new values to the desk, heard at once, reads it
+again and saves; `--anyway` saves without them. A value put back by hand to what it was before the
+change reads the same way. `--bring` writes head amps, patch lines and unmutes too, with no
+`--careful`: run `show-save` without it first, which names them. While the desk's *Safe Main Levels*
+is on, a main fader among them is not held: nothing is saved, and the other lines stay on the desk.
+
+What a save keeps is the desk's value. When `show-edit` changed it in the band's scene since its
+last save, and a hand has moved the control or no row of the band carries it, the save goes through
+and names it before the file is kept. A value typed that the scene had already is no change.
+
+```
+this save drops 1 line changed in opener's newest scene, which the desk does not have:
+  ch 21 Gtr 2 DI   fader -8.0 (desk -6.0)
+kept      the desk as it is in pulls/opener 2026-05-01 183000.scn
+```
+
+A change is taken for what it sets, not for the line it is on. A gain belongs to its channel: with
+the channel patched to another input on the desk, `--bring` leaves the old input alone and the save
+names the gain beside the one the channel has there. A setting of an effect, its feeds among them,
+is not brought when another effect is in the slot, nor a source when its slot gives another input on
+the desk; each is named instead. A source that gives the strip the input it has already is no
+change.
 
 Leave the desk alone while it runs. It is read before and after the saves, and when a line that
-was saved moved in between, no file is written and the command says to run it again.
+was saved moved in between, no file is written and the command says to run it again. When a line
+`--bring` is about to write has moved since it was read, or the desk no longer answers for it,
+nothing is written or saved.
 
 `show-save plan.json base` saves the whole desk as row 1's scene. Do it while no band's rows are
 on the desk, after row 1 and the changes meant for everyone: what a band's rows wrote becomes
-the base for every band, and the command names those lines and exits 1.
+the base for every band, and the command names those lines and exits 1. A change `show-edit` made in
+the base's scene that the desk does not have stops it as a band's does, with the same two flags.
+
+| Exit | When |
+|---|---|
+| 1, nothing saved | the desk's rows and slots are not the plan's |
+| 1, nothing saved | the desk looks like another band, row 1 alone, or BAND with one of its rows never fired, more than BAND |
+| 1, nothing saved | BAND's newest scene has a change its rows carry and the desk does not have, each line named |
+| 1, nothing saved | the desk does not hold a line `--bring` wrote; the others stay on it |
+| 1, nothing written or saved | a line `--bring` is to write moved meanwhile |
+| 1, no file written | a saved line moved meanwhile |
+| 1, the slots saved | the plan now has something to settle, or `base` was saved with a band's settings in it |
+| 2 | the desk stops answering |
+| 130 | Ctrl-C |
 
 ### `show-go`: change over to a band
 
@@ -481,9 +548,32 @@ the engineer's own: 3 lines, in no row by design
 headliner is on the desk: every row landed
 ```
 
+- **Before**: how many lines each row will move, and for row 1 how many of them are the engineer's
+  own.
+- **After**: a line a row should have moved and did not, a line that moved meanwhile and is in no
+  row, what other bands left, what was moved on the desk and is in none of BAND's rows, and the
+  engineer's own as a count.
+
 `--dry-run` stops after the first lines, with nothing fired. `--reset` fires row 1 first, for the
 first band of the night and for one that comes up wrong: the whole desk goes back to the base,
 the engineer's own strips included, and the count of those is on row 1's line.
+
+A slot can be older than its band's newest scene, after a `show-edit` with no push. When every line
+the band's rows left short is one that changed since, `show-go` brings them: it writes them to the
+desk, reads them back and saves the rows that carry them again.
+
+```
+row 4     Headliner stage landed
+row 5     Headliner mixes landed
+brought   1 line changed since its row was saved, read back:
+  ch 03 Snare Top   fader -6.0 (was -4.5)
+row 4     Headliner stage saved again
+```
+
+A row is not saved again when the desk holds part of it otherwise: a later row writes that part, or
+the channel's source changed and no row carries it, so its head amp is another one. Its lines are
+brought at each `show-go` until a push. When only some of the lines a row left short changed since,
+nothing is brought, and the report counts those that did.
 
 A line a row should have moved and did not is printed with the desk's value and the show's, and
 the exit code is 1. So is a line no fired row writes that moved while the command ran, by a hand
@@ -498,6 +588,13 @@ Nothing is fired when the rows and slots on the desk are not the plan's, told as
 it. Change over from the desk itself and nothing here is needed: these are the rows of its cue
 list.
 
+| Exit | When |
+|---|---|
+| 1, nothing fired | the desk's rows and slots are not the plan's |
+| 1 | a row did not land, a line in no row moved meanwhile, or a line it was to bring moved first, was not answered for, was not held, or moved as it was saved |
+| 2 | the desk stops answering, naming the rows that were fired, and the lines written and rows saved |
+| 130 | Ctrl-C, the same |
+
 ## Failure modes
 
 The whole plan is checked before any scene is opened, and a refusal names the entry.
@@ -508,6 +605,7 @@ The whole plan is checked before any scene is opened, and a refusal names the en
 | `<key>'s scene FILE: …` | the file is not a full scene of the console, or is one `load` refuses |
 | `its filter selects no line of <key>'s scene` | the cue's categories and strips have nothing in common, such as `Send Matrix` on channels |
 | `<key>'s scene has PATH, which the base scene does not` | the base is from older firmware, or has lost a line |
+| `not saved: N lines changed in X's newest scene, and the desk does not have them` | a `show-edit` the desk never got, or a value put back by hand to what it was before the change: [`--bring` or `--anyway`](#show-save-a-band-after-its-soundcheck) |
 | `sources` names another scene than the plan does | `pulls` holds a file of that key, from `show-save` or `show-edit`; the newest stamp wins |
 | `the desk does not hold …` or `row 1 did not land`, with only the main faders named | the desk's *Safe Main Levels* preference is on: see [`show-push`](#show-push-the-night-into-the-desks-memory) |
 | `the desk did not save snippet slot …`, or `scene slot 0` | the cue's name, or the base's, has a letter past ASCII, such as `é`: respell it in the plan |

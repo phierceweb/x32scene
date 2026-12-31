@@ -112,7 +112,7 @@ class TargetsTest(ShowEditCase):
         _, _, first = self.edit(plan, "--edit", "set-fader 6 -9", "--to", "blue")
         rc, out, second = self.edit(plan, "--edit", "set-fader 7 -9", "--to", "blue")
         self.assertEqual(rc, 0)
-        self.assertIn("made on  pulls/blue <now>.scn\n", out)
+        self.assertIn("made on  pulls/blue <now> edit.scn\n", out)
         self.assertGreater(second["blue"], first["blue"])
         self.assertEqual(self.night(plan).bands["blue"].source.path, second["blue"])
         held = Scene.load(str(second["blue"]))
@@ -123,7 +123,7 @@ class TargetsTest(ShowEditCase):
         (self.dir / "pulls").mkdir()
         blue().save(str(self.dir / "pulls" / "blue 2099-12-31 235959.scn"))
         _, _, files = self.edit(plan, "--edit", "set-fader 6 -9", "--to", "blue")
-        self.assertEqual(files["blue"].name, "blue 2100-01-01 000000.scn")
+        self.assertEqual(files["blue"].name, "blue 2100-01-01 000000 edit.scn")
 
     def test_a_scene_that_has_it_already_gets_no_file(self):
         rc, out, files = self.edit(self.plan(), "--from", "blue", "--path", "/headamp/008", "--path", "/ch/02/mix")

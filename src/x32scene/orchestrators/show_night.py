@@ -18,7 +18,7 @@ from ..services.show import Cue, build_show
 from ..services.transforms import retitle_scene
 from ._night_schema import BASE, ShowPlan, parse_plan
 
-_PULL = re.compile(r"(.+) (\d{4}-\d\d-\d\d \d{6})\.scn")
+_PULL = re.compile(r"(.+) (\d{4}-\d\d-\d\d \d{6})( edit)?\.scn")
 _STAMP = "%Y-%m-%d %H%M%S"
 
 
@@ -107,21 +107,45 @@ def _pulled(name: str, key: str) -> datetime | None:
         return None   # a day or an hour there is not
 
 
-def _newest_pull(folder: Path | None, key: str) -> tuple[datetime, Path] | None:
-    """The newest ``<key> <YYYY-MM-DD HHMMSS>.scn`` in ``folder``, by the stamp it is named with."""
+def _pulls(folder: Path | None, key: str) -> list[tuple[datetime, Path]]:
+    """Each ``<key> <YYYY-MM-DD HHMMSS>.scn`` in ``folder``, and each with `` edit`` before the
+    ``.scn``, newest first by the stamp in its name."""
     if folder is None or not folder.exists():
-        return None
-    return max(((at, path) for path in folder.iterdir()
-                if (at := _pulled(path.name, key)) is not None), default=None)
+        return []
+    return sorted(((at, path) for path in folder.iterdir()
+                   if (at := _pulled(path.name, key)) is not None), reverse=True)
 
 
-def pull_path(folder: Path, key: str) -> Path:
-    """Where a pull of ``key`` taken now goes in ``folder``: stamped now, or a second after the
-    newest there, since the newest stamp is the one a night is built from."""
+def _newest_pull(folder: Path | None, key: str) -> tuple[datetime, Path] | None:
+    return next(iter(_pulls(folder, key)), None)
+
+
+def edited(path: Path) -> bool:
+    """Whether the name of a band's file says that ``show-edit`` made it."""
+    m = _PULL.fullmatch(path.name)
+    return m is not None and m[3] is not None
+
+
+def pull_path(folder: Path, key: str, *, edit: bool = False) -> Path:
+    """Where a scene of ``key`` pulled now, or made by an ``edit``, goes in ``folder``: stamped now, or
+    a second after the newest there, since the newest stamp is the one a night is built from."""
     at, newest = datetime.now(), _newest_pull(folder, key)
     if newest:
         at = max(at, newest[0] + timedelta(seconds=1))
-    return folder / f"{key} {at:{_STAMP}}.scn"
+    return folder / f"{key} {at:{_STAMP}}{' edit' if edit else ''}.scn"
+
+
+def source(night: Night, key: str) -> Source:
+    """What is behind band ``key``, or the base."""
+    return night.base if key == BASE else night.bands[key].source
+
+
+def earlier(night: Night, key: str) -> list[Path]:
+    """The files that were behind band ``key``, or the base, before the one that is, newest first:
+    older ones of the plan's ``pulls``, then the scene the plan names."""
+    files = [path for _, path in _pulls(night.plan.pulls, key)]
+    now, named = source(night, key).path, night.plan.base if key == BASE else night.plan.bands[key].scene
+    return [*files[files.index(now) + 1:], named] if now in files else []
 
 
 def _source(plan: ShowPlan, key: str, scene: Path) -> Source:

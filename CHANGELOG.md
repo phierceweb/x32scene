@@ -3,6 +3,53 @@
 All notable changes to this project are documented here.
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versioning: [SemVer](https://semver.org/).
 
+## [0.22.0] — 2026-12-31
+
+### Added
+- `live EDIT…` makes edits on the running desk: it reads the desk, applies edit commands
+  (`"set-fader 5 -3"`), writes the lines they change and reads the whole desk again. Head-amp and
+  patch lines, and lines that let a muted strip, main or DCA be heard, need `--careful`; a main
+  fader is refused while the desk's Safe Main Levels is on. Nothing is written when, before the
+  first write, one of the lines has moved since it was read or is no longer answered for.
+  `--dry-run` writes nothing.
+- `undo` puts back the lines the last `live` or `load` wrote, as the desk held them before, and run
+  again, those of the one before. It stops at a line that is neither as the run wrote it nor as it
+  was before, and at a show command that changed the mix since, unless `--anyway` is given. `live`
+  and `load` keep what they write in `~/.x32scene/undo`, or the folder `X32SCENE_UNDO` names.
+- `--desk`, in place of the scene, on `info`, `buses`, `explain`, `ports`, `console`, `inputs`,
+  `record-map`, `fx`, `dca`, `iem`, `report`, `iem-matrix` and `preflight` reads the running desk.
+- `pull` without a reference scene reads every line of a scene.
+- `show-edit --up BAND` makes the change on the mix of the band that is on the desk, then in the
+  files. No slot is saved, and no file is written when the desk does not hold the change.
+- `show-save --bring` writes the values `show-edit` changed for the band's rows, or in the base's
+  scene, that the desk does not have, where each still sets the same thing there, then saves.
+- Library: `orchestrators.live` and `orchestrators.undo`, `services.careful`,
+  `services.undo_runs`, `osc_pull.blank_scene`, `tables_steps.nearest_steps`, and `first_write` on
+  `load.load_scene`.
+
+### Changed
+- A read of the desk asks for 32 lines at a time.
+- `show-edit` names its files `<key> YYYY-MM-DD HHMMSS edit.scn`. Versions before this one do not
+  read them.
+- `load` and the show commands take a value between two of the desk's steps as held on every strip,
+  faders, sends and pans included. Before, on a channel's gate, compressor, EQ and low cut.
+- `show-go` brings lines changed in the bands' files since their slots were saved, as `show-edit`
+  leaves them: when they are all that did not land, it writes them, reads them back, saves the
+  rows that carry them again and exits 0.
+- `show-save` also stops when the desk looks like the band with one of its rows never fired, and
+  when the desk does not have a value `show-edit` changed for the band's rows, or in the base's
+  scene. `--anyway` passes both.
+- `show-save` names each value `show-edit` put in the band's scene, or the base's, since its last
+  save that the file it keeps does not have.
+
+### Fixed
+- `show-push` and `show-go` fire a row again when the desk went quiet for a moment and lost it.
+  The row was reported as not landed.
+
+### Docs
+- `docs/desk.md`, a page for the running desk. `docs/cli.md`, `docs/capabilities.md` and the
+  README's commands are in two halves, files and the running desk.
+
 ## [0.21.0] — 2026-12-28
 
 ### Added
@@ -889,6 +936,7 @@ First release.
 - `docs/capabilities.md`, `format.md`, `console-behavior.md` (including how a file reaches
   the desk and what the desk snaps or rejects), `routing.md`, `stage-sidecar.md`.
 
+[0.22.0]: https://github.com/phierceweb/x32scene/compare/v0.21.0...v0.22.0
 [0.21.0]: https://github.com/phierceweb/x32scene/compare/v0.20.0...v0.21.0
 [0.20.0]: https://github.com/phierceweb/x32scene/compare/v0.19.0...v0.20.0
 [0.19.0]: https://github.com/phierceweb/x32scene/compare/v0.18.0...v0.19.0

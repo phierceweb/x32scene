@@ -111,11 +111,11 @@ written by row 2 "Blue sends"; none of red's rows carries them
 
     def test_a_strip_too_wide_for_a_line_goes_on_under_its_first_setting(self):
         wide = blue()
-        for bus, level in ((1, -11.0), (3, -12.0), (5, -13.0), (7, -14.0)):
+        for bus, level in ((1, -11.0), (3, -12.5), (5, -13.0), (7, -14.0)):
             for side in (bus, bus + 1):
                 set_iem_send(wide, 7, side, level_db=level)
         self.assertIn("""
-  ch 07 Rack 3    in Guitar  -11.0 (base   -oo)   in Drums   -12.0 (base -11.8)
+  ch 07 Rack 3    in Guitar  -11.0 (base   -oo)   in Drums   -12.5 (base -11.8)
                   in Guitar 2 -13.0 (base   -oo)   in Bass -14.0 (base   -oo)
 """, self.blocks(scenes={"blue": wide})[2])
 

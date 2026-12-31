@@ -1,6 +1,5 @@
 """What stops ``show-go``, before a row is fired and after."""
 
-import re
 import unittest
 from unittest import mock
 
@@ -44,8 +43,8 @@ class StoppedTest(GoCase):
         desk = self.ready(plan, 1, 4, meddle=meddle)
         rc, out, err = self.run_on(desk, "show-go", plan, "blue", timeout="0.02")
         self.assertEqual((rc, out.splitlines()[-1]), (2, GO.splitlines()[2]))
-        self.assertRegex(err, "^show-go failed: no reply from .*; " + re.escape(
-            "rows 3 and 2 were fired, and whether they landed was not read\n") + "$")
+        self.assertEqual(err, "show-go failed: the desk stopped answering; "
+                              "row 3 was fired and row 2 was not: run show-go again\n")
 
     def test_a_link_that_goes_down_between_two_rows(self):
         """A row whose recall never left was not fired."""

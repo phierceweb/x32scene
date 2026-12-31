@@ -45,7 +45,7 @@ def _argv(name, sp, missing: str) -> list[str]:
             argv.append(_filler(action, missing))
         elif action.required and "--out" not in action.option_strings:
             argv += [action.option_strings[-1], _filler(action, missing)]
-    if "--ip" in sp._option_string_actions:
+    if "--ip" in sp._option_string_actions and "--desk" not in sp._option_string_actions:
         argv += ["--ip", "127.0.0.1", "--timeout", "0.01"]
     return argv
 

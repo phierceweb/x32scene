@@ -23,29 +23,29 @@ from .services import snippets as _snippets
 from .services import transplant as _transplant
 
 
-def parse_edit(text: str, scene: str):
-    """Parse one ``--edit`` string ("set-eq 5 2 --gain 3") as the matching edit command,
-    with the scene and a placeholder output supplied here rather than by the user."""
+def parse_edit(text: str, scene: str, *, said: str = "--edit"):
+    """Parse one ``--edit`` string ("set-eq 5 2 --gain 3") as the matching edit command on ``scene``.
+    ``said`` is what a refusal calls the string."""
     from ._parsers import _build_parser   # local: _parsers imports nothing from here
     words = shlex.split(text)
     if words[:1] == ["set-bus-link"]:
         raise InvalidInputError(
-            "--edit cannot run set-bus-link: a snippet cannot carry /config/buslink, so it "
+            f"{said} cannot run set-bus-link: a snippet cannot carry /config/buslink, so it "
             "would load the reshaped sends and pans onto a pair whose link state has not "
             f"changed; run set-bus-link SCENE BUS on|off -o OUT.scn and load that scene: {text!r}")
     if words[:1] and words[0] in STRIP_COMMANDS:
-        raise InvalidInputError(f"--edit cannot run {words[0]}: {NOT_IN_SNIPPET}; run it on "
+        raise InvalidInputError(f"{said} cannot run {words[0]}: {NOT_IN_SNIPPET}; run it on "
                                 f"the scene with -o OUT.scn and load that scene: {text!r}")
     if not words or words[0] not in IN_PLACE:
-        raise InvalidInputError(f"--edit must start with one of {sorted(IN_PLACE)}: {text!r}")
+        raise InvalidInputError(f"{said} must start with one of {sorted(IN_PLACE)}: {text!r}")
     if "-o" in words or "--out" in words:
-        raise InvalidInputError(f"--edit takes no -o; the snippet is the output: {text!r}")
+        raise InvalidInputError(f"{said} takes no -o; the snippet is the output: {text!r}")
     err = io.StringIO()
     try:
         with contextlib.redirect_stderr(err):
             args = _build_parser(None).parse_args([words[0], scene, *words[1:], "-o", "-"])
     except SystemExit:
-        raise InvalidInputError(f"bad --edit {text!r}: {err.getvalue().strip().splitlines()[-1]}") from None
+        raise InvalidInputError(f"bad {said} {text!r}: {err.getvalue().strip().splitlines()[-1]}") from None
     return args
 
 

@@ -10,13 +10,16 @@ from __future__ import annotations
 
 import socket
 import time
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Iterable, Sequence
+from itertools import islice
 
-from ..model import HEADER_RE, Scene
+from ..model import HEADER_RE, Line, Scene
+from ..tables_lines import SCENE_PATHS
 from .osc import (
     RECV_BUF, X32_PORT, OscError, decode_message, desk_address, encode_message, node_line,
 )
 
+WINDOW = 32       # questions out at once: the desk answers 64 without losing one, not 128
 _BETWEEN_EVERY = 0.5
 GIVE_UP = 8       # unanswered paths in a row before a scene pull checks the desk is still there
 PROBE = "ch/01/config"   # a path every X32 and M32 firmware answers
@@ -30,24 +33,28 @@ def pull_lines(ip: str, paths: Sequence[str], *, port: int = X32_PORT,
                confirm: bool = True) -> tuple[list[str], list[str]]:
     """Query each path via /node. Returns (scene-format lines, unanswered paths).
 
-    A reply line starts with its own path, so late replies land in the right slot rather
-    than desynchronizing the capture. ``fail_fast=N`` raises once N paths have gone
-    unanswered with nothing received, instead of timing out over every remaining path.
+    Each path is asked once, up to ``WINDOW`` of them out at a time, until ``timeout`` passes twice in
+    a row with no reply; what is left is asked one at a time, up to ``retries + 1`` times each, and
+    only those questions count towards giving up. A reply line starts with its own path, so a late
+    one lands in its slot. ``fail_fast=N`` raises once N paths have gone unanswered with nothing
+    received.
     ``give_up=N`` raises after N unanswered paths in a row unless a late reply landed during
     them or the last path that answered answers again. With ``confirm``, a desk that has
     answered no path yet is asked for ``PROBE`` before either gives up, and one that answers
     is read on: its firmware lacks those paths. A device that answers no ``/node`` answers
     ``/xinfo`` or nothing, and the error says which. ``asked`` is filled with each
-    ``/path``'s first send time (``time.monotonic``). ``round_trips`` gets, in reply order,
-    each answered path's round trip, or None when it had been asked again before its reply
-    came. ``between`` is called at least every half second while a reply is awaited.
+    ``/path``'s first send time (``time.monotonic``). With ``round_trips`` the first ``WINDOW``
+    paths are asked one at a time, and it gets, in reply order, the round trip of each that
+    answered, or None when it had been asked again before its reply came. ``between`` is
+    called at least every half second while a reply is awaited.
     """
     if not paths:
         return [], []
     got: dict[str, str] = {}  # "/path" -> scene-format line
     first: dict[str, float] = asked if asked is not None else {}
     sends: dict[str, int] = {}
-    timed: set[str] = set()
+    alone = list(paths[:WINDOW]) if round_trips is not None else []
+    untimed = {"/" + path for path in alone}
     peer = desk_address(ip)
     with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sock:
         xinfo, replies = False, 0
@@ -77,20 +84,47 @@ def pull_lines(ip: str, paths: Sequence[str], *, port: int = X32_PORT,
                 if line is not None:
                     replies += 1
                     key = line.split(" ", 1)[0]
-                    if round_trips is not None and key in sends and key not in timed:
-                        timed.add(key)
+                    if key in sends and key in untimed:
+                        untimed.remove(key)
                         round_trips.append(time.monotonic() - first[key]
                                            if sends[key] == 1 else None)
                     got[key] = line
+
+        def ask(path: str) -> None:
+            sock.sendto(encode_message("/node", [path]), (ip, port))
+            first.setdefault("/" + path, time.monotonic())
+            sends["/" + path] = sends.get("/" + path, 0) + 1
+
+        def through_window(todo: Iterable[str]) -> None:
+            """Ask each of ``todo`` once; an answer, or a wait without one, makes room for the next."""
+            out: set[str] = set()
+            waiting, silent = iter(todo), False
+
+            def heard_more(since: int) -> bool:
+                listen(lambda: replies > since)
+                return replies > since
+
+            while True:
+                for path in islice(waiting, WINDOW - len(out)):
+                    ask(path)
+                    out.add("/" + path)
+                if not out:
+                    return
+                if heard_more(replies):
+                    silent = False
+                    out.difference_update(got)
+                elif silent:
+                    return
+                else:
+                    silent = True
+                    out.clear()
 
         def query(path: str) -> bool:
             want = "/" + path
             for _ in range(retries + 1):
                 if want in got:
                     break
-                sock.sendto(encode_message("/node", [path]), (ip, port))
-                first.setdefault(want, time.monotonic())
-                sends[want] = sends.get(want, 0) + 1
+                ask(path)
                 listen(lambda: want in got)
             return want in got
 
@@ -124,26 +158,51 @@ def pull_lines(ip: str, paths: Sequence[str], *, port: int = X32_PORT,
                 return True
             return False
 
-        answered, misses, since, confirmed = None, 0, 0, False
-        for n_tried, path in enumerate(paths, start=1):
-            heard = len(got)
-            if query(path):
-                answered, misses = path, 0
-                continue
-            since = since if misses else heard
-            misses += 1
-            if fail_fast is not None and not got and n_tried >= fail_fast and not confirmed:
-                if not (confirm and present()):
-                    raise absent(f"after {n_tried} {'query' if n_tried == 1 else 'queries'}")
-                confirmed = True
-            if give_up is not None and misses >= give_up:
-                if not still_there(since):
-                    raise absent(f"to {misses} queries in a row")
-                misses = 0
+        answered, misses, since, confirmed, n_tried = None, 0, 0, False, 0
+
+        def one_by_one(todo: Iterable[str]) -> None:
+            nonlocal answered, misses, since, confirmed, n_tried
+            for path in todo:
+                n_tried += 1
+                heard = len(got)
+                if query(path):
+                    answered, misses = path, 0
+                    continue
+                since = since if misses else heard
+                misses += 1
+                if fail_fast is not None and not got and n_tried >= fail_fast and not confirmed:
+                    if not (confirm and present()):
+                        raise absent(f"after {n_tried} {'query' if n_tried == 1 else 'queries'}")
+                    confirmed = True
+                if give_up is not None and misses >= give_up:
+                    if not still_there(since):
+                        raise absent(f"to {misses} queries in a row")
+                    misses = 0
+
+        one_by_one(alone)
+        rest = list(dict.fromkeys(paths[len(alone):]))
+        through_window(path for path in rest if "/" + path not in got)
+        answered = next((path for path in reversed(rest) if "/" + path in got), answered)
+        one_by_one(path for path in rest if "/" + path not in got)
     wanted = ["/" + p for p in paths]
     lines = [got[w] for w in wanted if w in got]
     missing = [p for p, w in zip(paths, wanted, strict=True) if w not in got]
     return lines, missing
+
+
+def scene_of(name: str, lines: Iterable[Line]) -> Scene:
+    """``lines`` under a scene header titled ``name``, nothing safe. Raises ValueError for a name
+    a header cannot carry."""
+    header = Line.parse('#4.0# "" "" %000000000 1')
+    header.set_arg(0, f'"{name}"')
+    header.rebuild()
+    return Scene([header, *lines])
+
+
+def blank_scene(name: str) -> Scene:
+    """Every line a scene holds, without its values: what a read of the whole desk is pulled
+    like. Raises as ``scene_of``."""
+    return scene_of(name, (Line(path, path, []) for path in SCENE_PATHS))
 
 
 def pull_scene_like(reference: Scene, ip: str, *, port: int = X32_PORT,

@@ -66,11 +66,18 @@ class RoundedTest(unittest.TestCase):
                 self.assertEqual(triples(r.stuck), [(EQ, TYPED, held)])
 
     def test_a_number_x32scene_has_no_steps_for_is_stuck(self):
-        fader = "/ch/01/mix/01 ON -9.1 +0 PRE 0"
-        held = "/ch/01/mix/01 ON -9.0 +0 PRE 0"
-        with Desk(snap={"/ch/01/mix/01": held}) as desk:
-            r = self.load(desk, edited(ch_01_mix_01=fader), passes=1)
-        self.assertEqual((triples(r.stuck), r.rounded), ([("/ch/01/mix/01", fader, held)], []))
+        typed, held = "/fx/1/par 0.61 0.5 0.5 0.5", "/fx/1/par 0.6 0.5 0.5 0.5"
+        with Desk(snap={"/fx/1/par": held}) as desk:
+            r = self.load(desk, edited(fx_1_par=typed), passes=1)
+        self.assertEqual((triples(r.stuck), r.rounded), ([("/fx/1/par", typed, held)], []))
+
+    def test_a_fader_a_send_and_an_odd_pan_are_held_on_their_steps(self):
+        mix, send = "/ch/01/mix ON {} ON {} OFF -oo", "/ch/01/mix/01 ON {} {} PRE 0"
+        for pan, sent in (("+32", "-6"), ("+34", "-8")):
+            snap = {"/ch/01/mix": mix.format("-32.9", pan), "/ch/01/mix/01": send.format("-9.0", sent)}
+            with self.subTest(pan=pan), Desk(snap=snap) as desk:
+                r = self.load(desk, edited(ch_01_mix=mix.format("-33.0", "+33"), ch_01_mix_01=send.format("-9.1", "-7")))
+                self.assertEqual((len(r.passes), r.ok, r.stuck, len(r.rounded)), (1, True, [], 2))
 
     def keeping(self, desk_eq: str, **kw):
         """A load of the head amp that keeps the EQ, on a desk holding ``desk_eq``."""

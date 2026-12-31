@@ -8,6 +8,7 @@ from pathlib import Path
 
 from ._views_moves import fill, moves_by_strip
 from ._views_night import _protect, blocking, carrying, leaves, pairs
+from ._views_show_up import then
 from .model import Scene
 from .orchestrators._night_schema import BASE
 from .orchestrators.show_change import Edited, Lands, Target
@@ -62,8 +63,10 @@ def _made(t: Target, path: Path | None, width: int, dry_run: bool) -> list[str]:
     return [*out, f"{'':<{width}}{wrote:<{_LEAD}}{path}   {counted(len(t.changes), 'line')}"]
 
 
-def report(edited: Edited, files: dict[str, Path], plan: str, *, dry_run: bool) -> list[str]:
-    """What the change did to each scene, ``files`` by key those written, and what is next."""
+def report(edited: Edited, files: dict[str, Path], plan: str, *, dry_run: bool,
+           up: str | None = None) -> list[str]:
+    """What the change did to each scene, ``files`` by key those written, and what is next, ``up`` the
+    band whose mix has it already."""
     night, keys = edited.after, [t.key for t in edited.targets]
     width, out = max(map(len, keys)) + 3, []
     for t in edited.targets:
@@ -73,10 +76,20 @@ def report(edited: Edited, files: dict[str, Path], plan: str, *, dry_run: bool) 
     old = blocking(edited.unsettled, "unsettled before this change, and still: ")
     out += [*old, ""] if old else []
     if not files:
-        return [*out, "nothing written: no scene changes"]
+        return [*out, "no file written: no scene changes" if up else "nothing written: no scene changes"]
     if dry_run:
         return [*out, "dry run: nothing written"]
+    if up:
+        changed = [t.key for t in edited.targets if t.changed]
+        return [*out, *then(up, [key for key in changed if key != BASE], base=BASE in changed, plan=plan),
+                *_after(night), f"and run show-go {shlex.quote(plan)} {up}: what its rows carry goes back to its "
+                                "last save, the rest when row 1 is fired"]
     return [*out, *_next(shlex.quote(plan), night, settled=not old)]
+
+
+def _after(night: Night) -> list[str]:
+    return ["the files show-setup wrote before this are out of date",
+            f"to take it back: move the files written above out of {night.plan.pulls}"]
 
 
 def _next(plan: str, night: Night, *, settled: bool) -> list[str]:
@@ -85,9 +98,8 @@ def _next(plan: str, night: Night, *, settled: bool) -> list[str]:
               f"{go}    then, for each band: row 1 and its rows"] if settled else
              ["  show-push stops until the above is settled; show-setup names each line"])
     return ["nothing is on the desk yet", *steps,
-            "a show-save before that keeps the desk's old values as that band's scene",
-            "the files show-setup wrote before this are out of date",
-            f"to take it back: move the files written above out of {night.plan.pulls}"]
+            "with no push, show-go brings a band what its own rows carry of it, and saves those rows",
+            *_after(night)]
 
 
 def refused(edited: Edited) -> list[str]:

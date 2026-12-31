@@ -138,8 +138,7 @@ def _held(slots: dict[str, list[str]]) -> list[Slot]:
 
 
 def landed(desk: DeskShow, want: Scene) -> tuple[Scene, list[Change]]:
-    """The desk's state, and what of ``want`` it does not hold: a line that is off is read once
-    more, since a stagebox's head amp can read late."""
+    """The desk's state, and what of ``want`` it does not hold: a line that is off is read once more."""
     got = desk.pull(want)
     if off := differs(want, got):
         desk.sleep(_LATE)

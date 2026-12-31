@@ -5,8 +5,8 @@ import os
 import unittest
 
 ROOT = os.path.join(os.path.dirname(__file__), "..")
-WRITERS = ("load", "show-push", "show-save", "show-go")
-# each denies that the other three write
+WRITERS = ("load", "live", "undo", "show-push", "show-save", "show-go")
+# each denies that the others write
 ONE_WRITER = {
     "README.md": ("one write: `load`", "Nothing else touches the console"),
     "SECURITY.md": ("One command, `load`, writes", "Nothing else sets a parameter"),
@@ -44,6 +44,13 @@ class LoadDocsTest(unittest.TestCase):
                     self.assertNotIn(phrase, " ".join(blocks))
                 self.assertTrue([block for block in blocks
                                  if all(f"`{cmd}`" in block for cmd in WRITERS)])
+
+    def test_a_page_that_counts_the_commands_that_write_names_them(self):
+        for name in ("README.md", "docs/desk.md"):
+            (block,) = [block for block in _paragraphs(name) if "seven commands" in block.lower()]
+            for cmd in (*WRITERS, "show-edit --up"):
+                with self.subTest(name=name, cmd=cmd):
+                    self.assertIn(f"`{cmd}`", block)
 
     def test_env_example_scopes_the_live_variables_to_every_one_too(self):
         blocks = [block for block in _paragraphs(".env.example") if "`pull`" in block]

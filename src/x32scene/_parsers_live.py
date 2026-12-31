@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import os
 import math
 import sys
 from collections.abc import Callable
@@ -77,10 +78,71 @@ def _keep_bus(s: str) -> int:
 TIMEOUT_HELP = "seconds to wait for each path's reply (or set X32SCENE_TIMEOUT)"
 
 
+class _WithDesk(argparse.Action):
+    """An option of ``--desk`` typed without it."""
+
+    def __call__(self, parser, namespace, values, option_string=None):
+        parser.error(f"unrecognized arguments: {option_string}, which goes with --desk")
+
+
+def _add_scene(s, timeout_default: float, *, desk: bool) -> None:
+    """SCENE, or with ``desk`` the options that read the running desk in its place."""
+    if desk:
+        s.set_defaults(scene=None)
+    else:
+        s.add_argument("scene")
+    asked = {} if desk else {"action": _WithDesk}
+    s.add_argument("--desk", action="store_true", help="read the running desk in place of SCENE")
+    s.add_argument("--ip", default=resolve_str(None, "X32SCENE_IP", default=None), **asked,
+                   help="with --desk: console IP (or set X32SCENE_IP)")
+    s.add_argument("--timeout", type=_timeout, default=timeout_default, **asked,
+                   help=f"with --desk: {TIMEOUT_HELP}")
+
+
+def _keeps_runs(s, what: str = "What is written to the desk is kept for undo") -> None:
+    """The folder of the runs ``undo`` puts back, which no flag names."""
+    s.set_defaults(undo_dir=os.path.expanduser(
+        resolve_str(None, "X32SCENE_UNDO", default="~/.x32scene/undo")))
+    s.epilog = f"{what} in ~/.x32scene/undo, or the folder X32SCENE_UNDO names."
+
+
+def _add_edits(sub, timeout_default: float) -> None:
+    s = sub.add_parser("live", help="make edits on the running desk: read it, change what the "
+                                    "edit commands change, write those lines and read it again")
+    s.add_argument("edits", nargs="+", metavar="EDIT",
+                   help="an edit command without its scene and output, in quotes: "
+                        '"set-fader 5 -3" (applied in order)')
+    s.add_argument("--careful", action="store_true",
+                   help="write head-amp and patch lines too, and those that let a muted strip, "
+                        "main or DCA be heard")
+    s.add_argument("--dry-run", action="store_true",
+                   help="read the desk and print what would change; nothing is written")
+    s.add_argument("--passes", type=_passes, default=3,
+                   help="write-and-read-back rounds before giving up, 1-10 (default 3)")
+    s.add_argument("--json", action="store_true")
+    undo = sub.add_parser("undo", help="put back the lines the last live or load wrote onto the "
+                                       "desk, as the desk held them before; again, those of the "
+                                       "one before")
+    undo.add_argument("--anyway", action="store_true",
+                      help="put back too a line that is neither as the run wrote it nor as "
+                           "it was before, and go past a show command "
+                           "to the last live or load before it")
+    undo.add_argument("--dry-run", action="store_true",
+                      help="read the desk and print what would be put back; nothing is written")
+    _keeps_runs(s)
+    _keeps_runs(undo, "The runs it puts back are kept")
+    for cmd in (s, undo):
+        cmd.add_argument("--ip", default=resolve_str(None, "X32SCENE_IP", default=None),
+                         help="console IP (or set X32SCENE_IP)")
+        cmd.add_argument("--timeout", type=_timeout, default=timeout_default, help=TIMEOUT_HELP)
+
+
 def _add_live(sub, timeout_default: float) -> None:
+    _add_edits(sub, timeout_default)
     s = sub.add_parser("load", help="load a scene or snippet onto the running desk, reading "
                                     "it back and writing again until the desk holds it")
     s.add_argument("file", help="the .scn or .snp to load")
+    _keeps_runs(s)
     s.add_argument("--ip", default=resolve_str(None, "X32SCENE_IP", default=None),
                    help="console IP (or set X32SCENE_IP)")
     s.add_argument("--timeout", type=_timeout, default=timeout_default, help=TIMEOUT_HELP)
@@ -97,8 +159,9 @@ def _add_live(sub, timeout_default: float) -> None:
                         "strips whose mix/on goes ON first; nothing is written")
     s.add_argument("--json", action="store_true")
     s = sub.add_parser("pull",
-                       help="pull the running desk's state via OSC (paths from a reference scene)")
-    s.add_argument("reference", help="scene whose paths define what to pull")
+                       help="pull the running desk's state via OSC into a new scene")
+    s.add_argument("reference", nargs="?",
+                   help="scene whose paths define what to pull (default: every line of a scene)")
     s.add_argument("-o", "--out", required=True)
     s.add_argument("--force", action="store_true", help="overwrite OUT if it already exists")
     s.add_argument("--ip", default=resolve_str(None, "X32SCENE_IP", default=None),

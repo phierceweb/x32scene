@@ -3,14 +3,13 @@ newest scene."""
 
 import unittest
 
-from tests.desk_case import DeskCase
-from tests.night_bands import BLUE_LEAVES, PLAN, RED_LEAVES, base, blue
+from tests.night_bands import BLUE_LEAVES, PLAN, RED_LEAVES, blue
+from tests.save_case import CLEAN, SaveCase
 from tests.show_desk import ROOT
 from x32scene import Scene
 from x32scene.services.channelfx import set_eq_band
 from x32scene.services.iem import set_iem_send
 
-CLEAN = {"accept": [*BLUE_LEAVES, *RED_LEAVES, "/ch/06/mix/01"]}
 KICK_EQ = [{"filter": ["EQ"], "strips": ["ch1"]}]
 HAND = [lambda sc: set_iem_send(sc, 6, 1, level_db=-17.0), lambda sc: set_eq_band(sc, 9, 2, gain=1.5),
         lambda sc: set_iem_send(sc, 22, 5, level_db=-11.5),
@@ -19,18 +18,6 @@ NEXT = """
 saved, not recalled: the next show-go to blue proves it
 the files show-setup wrote before this save are out of date
 """
-
-
-class SaveCase(DeskCase):
-    def save(self, desk, plan, key, *flags, **kw) -> tuple[int, str]:
-        rc, out, err = self.run_on(desk, "show-save", plan, key, *flags, **kw)
-        self.assertEqual(err, "")
-        self.assertNotIn("/-action/gocue", [addr for addr, _ in desk.sent])
-        self.assertEqual(desk.writes, [])
-        return rc, out
-
-    def kept(self, key: str) -> str:
-        return f"kept      the desk as it is in {self.dir}/pulls/{key} <now>.scn\n"
 
 
 class BandTest(SaveCase):
@@ -156,34 +143,6 @@ left by red, accepted: 1 line
 saved, not recalled""", out)
 
 
-class NearerTest(SaveCase):
-    def test_the_desk_looks_like_another_band(self):
-        self.dir = self.dir / "a night"
-        self.dir.mkdir()
-        plan = self.plan(**CLEAN)
-        for rows, like in (((1, 4), "red"), ((1,), 'row 1 "House"')):
-            with self.subTest(like):
-                desk = self.ready(plan, *rows)
-                self.assertEqual(self.save(desk, plan, "blue"), (1, (
-                    f"not saved: the desk looks like {like} (0 of 33 lines off) more than blue (5 off)\n"
-                    f"show-go '{plan}' blue puts blue on it first, over the mix it has;\n"
-                    "--anyway saves the desk as it is\n")))
-                self.untouched(desk)
-
-    def test_anyway(self):
-        plan = self.plan(**CLEAN)
-        desk = self.ready(plan, 1, 4)
-        rc, out = self.save(desk, plan, "blue", "--anyway")
-        self.assertEqual(rc, 0)
-        self.assertIn("row 2     Blue sends saved, 2 lines changed\n", out)
-        self.assertEqual(len(self.pulls()), 1)
-
-    def test_as_near_to_both_is_near_enough(self):
-        """Red's own scene is the base's on every line its rows write."""
-        plan = self.plan({"red": base()}, accept=["*"])
-        self.assertEqual(self.save(self.ready(plan, 1), plan, "red")[0], 0)
-
-
 class BaseTest(SaveCase):
     def test_the_base(self):
         plan = self.plan(accept=["*"])
@@ -227,6 +186,13 @@ and what blue's rows write, which is now the base for every band:
                   head amp +30.0 (before +27.0)
   to take it back: move the file just kept out of its folder and run show-push
 """, out)
+
+
+class NamesTest(unittest.TestCase):
+    def test_what_the_desk_holds_is_read_from_show_band(self):
+        from x32scene.orchestrators.show_band import Held, Nearer, Other, look
+        self.assertEqual([look.__name__, *(c.__name__ for c in (Held, Nearer, Other))],
+                         ["look", "Held", "Nearer", "Other"])
 
 
 class NotThePlansTest(SaveCase):

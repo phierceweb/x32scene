@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 import sys
 
 from . import _json
@@ -15,10 +16,14 @@ from .services import osc_pull as _pull
 def run_pull(args) -> int:
     """Exit 2 when the desk read fails; unanswered paths warn on stderr."""
     if args.cmd == "pull":
-        refuse_overwrite(args.out, args.reference, force=args.force)
-    ref = load_checked(args.reference if args.cmd == "pull" else args.scene)
+        refuse_overwrite(args.out, *([args.reference] if args.reference else []), force=args.force)
+    if args.cmd == "pull" and args.reference is None:
+        ref = _pull.blank_scene(os.path.splitext(os.path.basename(args.out))[0])
+    else:
+        ref = load_checked(args.reference if args.cmd == "pull" else args.scene)
     try:
-        live, unanswered = _pull.pull_scene_like(ref, args.ip, timeout=args.timeout)
+        live, unanswered = _pull.pull_scene_like(ref, args.ip, port=_osc.X32_PORT,
+                                                 timeout=args.timeout)
     except _osc.OscError as e:
         print(f"pull failed: {e}", file=sys.stderr)
         return 2

@@ -1,6 +1,5 @@
 """--json on info, buses, explain, audit and live-diff."""
 import contextlib
-import functools
 import io
 import json
 import os
@@ -133,9 +132,8 @@ class LiveDiffJsonTest(unittest.TestCase):
         return path
 
     def _pull(self, argv):
-        real = functools.partial(P.pull_scene_like, port=self.console.port)
         with tempfile.TemporaryDirectory() as d, \
-                mock.patch.object(P, "pull_scene_like", real):
+                mock.patch.object(O, "X32_PORT", self.console.port):
             return run(["live-diff", self._reference(d), "--ip", "127.0.0.1",
                         "--timeout", "0.1", *argv])
 

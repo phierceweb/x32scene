@@ -15,7 +15,7 @@ from x32scene.services.changeover import Row, cut
 from x32scene.services.recall import as_written
 from x32scene.services.snippet_filter import filtered_snippet, header_from_names
 from x32scene.services.snippets import EVENTTYP_BITS, SnippetHeader
-from x32scene.tables_steps import nearest_step
+from x32scene.tables_steps import nearest_steps
 
 STRIPS = {"ch": 32, "auxin": 8, "fxrtn": 8, "bus": 16, "mtx": 6, "dca": 8}
 MAINS = ("main/st", "main/m")
@@ -39,7 +39,18 @@ def _donors() -> dict[tuple[str, int], list[list[str]]]:
 
 @functools.lru_cache(maxsize=None)
 def _kept(path: str, args: tuple[str, ...]) -> tuple[str, ...]:
-    return tuple(nearest_step(path, list(args), i) or arg for i, arg in enumerate(args))
+    last = -(sum(map(ord, path)) % 2)   # of two steps as near, one line's desk keeps the first and another's the last
+    return tuple((nearest_steps(path, list(args), i) or (arg,))[last] for i, arg in enumerate(args))
+
+
+@functools.lru_cache(maxsize=None)
+def _between(path: str, args: tuple[str, ...]) -> bool:
+    return any(len(nearest_steps(path, list(args), i)) > 1 for i in range(len(args)))
+
+
+def between_steps(scene: Scene) -> set[str]:
+    """The lines a snippet can carry of ``scene`` with a value as near to two of the desk's steps."""
+    return {path for path, args in as_written(scene).items() if _between(path, tuple(args))}
 
 
 def on_steps(ln: Line) -> None:
